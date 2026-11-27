@@ -1,26 +1,106 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-navy: #162B4C;
+  --color-snow: #FCFBFD;
+  --color-cloudy: #F0F1F9;
+  --color-sky-blue: #22A2EA;
+  --color-status-red: #F42902;
+  --color-status-green: #45C70A;
+  --color-secondary-text: #64748B;
+  --color-border-subtle: #E2E5EF;
+  --color-surface-blue: #E7F5FE;
+  --color-surface-green: #EAF8E5;
+  --color-surface-red: #FEECE8;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #F0F1F9;
+    --foreground: #162B4C;
+    --card: #FCFBFD;
+    --card-foreground: #162B4C;
+    --popover: #FCFBFD;
+    --popover-foreground: #162B4C;
+    --primary: #22A2EA;
+    --primary-foreground: #FCFBFD;
+    --muted: #F0F1F9;
+    --muted-foreground: #64748B;
+    --border: #E2E5EF;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #F0F1F9;
+  color: #162B4C;
+  font-feature-settings: "rlig" 1, "calt" 1;
 }
+
+/* Custom scrollbar for fixed sidebar and tables */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Dark scrollbar for navy sidebar */
+.navy-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.navy-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Hide Next.js floating dev indicator pill at bottom right */
+nextjs-portal,
+[data-nextjs-dev-tools-button],
+[data-nextjs-toast],
+#nextjs-dev-indicator {
+  display: none !important;
+}
+.navy-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 9999px;
+}
+.navy-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Print Styles for Legal A4 Tax Invoices */
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+  aside,
+  header,
+  nav,
+  .no-print,
+  [data-no-print="true"] {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+  #printable-a4-tax-invoice {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: auto !important;
+  }
+}
+

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
 import {
   Truck,
   Plus,
@@ -19,17 +20,17 @@ import {
   MOCK_LOCATIONS,
   MOCK_VARIANTS,
   MOCK_VARIANT_UNITS,
-  MOCK_BUSINESS,
 } from "@/lib/mockData";
 import { Transfer, TransferLine } from "@/types";
 import { TransferTable } from "@/components/company-admin/transfers/TransferTable";
-import {
-  CreateDispatchModal,
-  DispatchLineItem,
-} from "@/components/company-admin/transfers/CreateDispatchModal";
 import { TransferLinesSheet } from "@/components/company-admin/transfers/TransferLinesSheet";
 import { ToastContainer, ToastMessage } from "@/components/ui/Toast";
 import { formatNepalDate } from "@/lib/utils";
+import {
+  consumeDispatchToast,
+  loadCustomTransferLines,
+  loadCustomTransfers,
+} from "@/lib/transfers-store";
 
 export default function TransfersPage() {
   const [transfers, setTransfers] = useState<Transfer[]>(() => MOCK_TRANSFERS);
@@ -42,10 +43,28 @@ export default function TransfersPage() {
   const [timeframeFilter, setTimeframeFilter] = useState("30_days");
   const [sortBy, setSortBy] = useState<"date_desc" | "date_asc" | "transit_desc" | "id" | "volume">("date_desc");
 
-  // Modals & Drawers
-  const [isDispatchModalOpen, setIsDispatchModalOpen] = useState(false);
+  // Drawers & Toasts
   const [selectedTransferForDetails, setSelectedTransferForDetails] = useState<Transfer | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useEffect(() => {
+    const customTransfers = loadCustomTransfers();
+    const customLines = loadCustomTransferLines();
+    if (customTransfers.length > 0) {
+      setTransfers([...customTransfers, ...MOCK_TRANSFERS]);
+    }
+    if (customLines.length > 0) {
+      setTransferLines([...customLines, ...MOCK_TRANSFER_LINES]);
+    }
+    const pendingToast = consumeDispatchToast();
+    if (pendingToast) {
+      addToast({
+        type: "success",
+        title: pendingToast.title,
+        description: pendingToast.description,
+      });
+    }
+  }, []);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -254,52 +273,6 @@ export default function TransfersPage() {
     });
   };
 
-  // Handle Create Dispatch Submit
-  const handleCreateDispatchSubmit = (data: {
-    fromLocationId: string;
-    toLocationId: string;
-    referenceNo: string;
-    lines: DispatchLineItem[];
-  }) => {
-    const newTransferId = `trf-00${transfers.length + 1}`;
-    const newTransfer: Transfer = {
-      Transfer_ID: newTransferId,
-      Business_ID: MOCK_BUSINESS.Business_ID,
-      From_Location_ID: data.fromLocationId,
-      To_Location_ID: data.toLocationId,
-      Distributor_Order_ID: null,
-      Reference_No: data.referenceNo.trim(),
-      Status: "pending",
-      Dispatched_At: currentDate.toISOString(),
-      Completed_At: null,
-      Created_By: "usr-002",
-    };
-
-    const newLines: TransferLine[] = data.lines.map((line, idx) => {
-      const factor = getVariantPackaging(line.variantId);
-      return {
-        Transfer_Line_ID: `tl-${newTransferId}-${idx + 1}`,
-        Transfer_ID: newTransferId,
-        Variant_ID: line.variantId,
-        Batch_ID: line.batchId,
-        Dispatched_Qty: line.caseQty * factor,
-        Received_Qty: null,
-        Exception_Qty: null,
-        Exception_Reason: null,
-      };
-    });
-
-    setTransfers([newTransfer, ...transfers]);
-    setTransferLines([...newLines, ...transferLines]);
-    setIsDispatchModalOpen(false);
-
-    addToast({
-      type: "success",
-      title: "Dispatch Shipment Created",
-      description: `Consignment ${newTransfer.Reference_No} created. Goods transferred to In-Transit highway fleet.`,
-    });
-  };
-
   return (
     <div className="space-y-4">
       {/* 1. TOP HEADER (Clean, matching Inventory Page) */}
@@ -315,13 +288,13 @@ export default function TransfersPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => setIsDispatchModalOpen(true)}
+          <Link
+            href="/company-admin/transfers/new"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white bg-[#162B4C] hover:bg-[#0F1D33] shadow-xs transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
             Create Dispatch
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -586,15 +559,8 @@ export default function TransfersPage() {
         </div>
       </div>
 
-      {/* MODALS & DRAWERS */}
-      {/* 1. Create Dispatch Modal */}
-      <CreateDispatchModal
-        isOpen={isDispatchModalOpen}
-        onClose={() => setIsDispatchModalOpen(false)}
-        onSubmit={handleCreateDispatchSubmit}
-      />
-
-      {/* 2. Transfer Lines / Discrepancy Drawer */}
+      {/* DRAWERS */}
+      {/* Transfer Lines / Discrepancy Drawer */}
       <TransferLinesSheet
         isOpen={Boolean(selectedTransferForDetails)}
         onClose={() => setSelectedTransferForDetails(null)}

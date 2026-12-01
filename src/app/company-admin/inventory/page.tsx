@@ -49,6 +49,121 @@ export default function InventoryLedgerPage() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const applyOpeningStockToLedger = (
+    prev: InventoryLedgerRow[],
+    data: OpeningStockInput
+  ): InventoryLedgerRow[] => {
+    const existingIndex = prev.findIndex((r) => r.variantId === data.variantId);
+    if (existingIndex >= 0) {
+      return prev.map((r) => {
+        if (r.variantId !== data.variantId) return r;
+        const factor = r.caseFactor || 24;
+        const updatedTotalQty = r.totalQty + data.quantityBase;
+        const updatedCases = Math.floor(updatedTotalQty / factor);
+
+        let updatedCentralQty = r.centralQty;
+        let updatedDepotQty = r.depotQty;
+        const updatedDistributorQtys = { ...r.distributorQuantities };
+
+        if (data.locationId === "loc-cen-01") {
+          updatedCentralQty += data.quantityBase;
+        } else if (data.locationId === "loc-dep-01") {
+          updatedDepotQty += data.quantityBase;
+        } else if (data.locationId === "loc-dwh-01") {
+          updatedDistributorQtys["dist-001"] =
+            (updatedDistributorQtys["dist-001"] || 0) + data.quantityBase;
+        } else if (data.locationId === "loc-dwh-02") {
+          updatedDistributorQtys["dist-002"] =
+            (updatedDistributorQtys["dist-002"] || 0) + data.quantityBase;
+        }
+
+        const updatedNodes = (r.nodeStocks || []).map((node) => {
+          if (node.locationId === data.locationId) {
+            const nodeQty = node.quantity + data.quantityBase;
+            const nodeCases = Math.floor(nodeQty / factor);
+            return {
+              ...node,
+              quantity: nodeQty,
+              cases: nodeCases,
+              status: (nodeQty <= 0
+                ? "out_of_stock"
+                : nodeCases <= node.reorderCases
+                ? "low_stock"
+                : "available") as any,
+            };
+          }
+          return node;
+        });
+
+        const physicalNodes = updatedNodes.filter(
+          (n) => n.locationType !== "in_transit"
+        );
+        return {
+          ...r,
+          totalQty: updatedTotalQty,
+          centralQty: updatedCentralQty,
+          depotQty: updatedDepotQty,
+          distributorQuantities: updatedDistributorQtys,
+          status: (updatedTotalQty <= 0
+            ? "out_of_stock"
+            : updatedCases <= (r.reorderPointCases || 20)
+            ? "low_stock"
+            : "available") as any,
+          nodeStocks: updatedNodes,
+          stockedNodeCount: physicalNodes.filter((n) => n.quantity > 0).length,
+          hasLocalizedStockout: physicalNodes.some((n) => n.quantity <= 0),
+          hasLocalizedLowStock: physicalNodes.some(
+            (n) => n.status === "low_stock" || n.status === "out_of_stock"
+          ),
+        };
+      });
+    }
+
+    const newRow: InventoryLedgerRow = {
+      variantId: data.variantId,
+      skuCode: data.skuCode,
+      productName: data.variantName,
+      variantName: data.variantName,
+      brand: "Himalayan",
+      category: "FMCG",
+      baseUnit: "pack",
+      caseFactor: 24,
+      caseUnitName: "Case",
+      centralQty: data.locationId === "loc-cen-01" ? data.quantityBase : 0,
+      depotQty: data.locationId === "loc-dep-01" ? data.quantityBase : 0,
+      inTransitQty: 0,
+      distributorQuantities: {
+        "dist-001": data.locationId === "loc-dwh-01" ? data.quantityBase : 0,
+        "dist-002": data.locationId === "loc-dwh-02" ? data.quantityBase : 0,
+      },
+      totalQty: data.quantityBase,
+      reorderPointCases: 20,
+      primaryLocation: data.locationName,
+      status: "available",
+      nodeStocks: [
+        {
+          locationId: data.locationId,
+          locationName: data.locationName,
+          locationCode:
+            data.locationId === "loc-cen-01" ? "WH-CEN-01" : "WH-DEP-01",
+          locationType:
+            data.locationId === "loc-cen-01" ? "central_warehouse" : "depot",
+          operatingEntity: "Company-Owned",
+          city: "Nepal",
+          quantity: data.quantityBase,
+          cases: data.cases,
+          reorderCases: 10,
+          status: "available",
+        },
+      ],
+      stockedNodeCount: 1,
+      totalNodeCount: 4,
+      hasLocalizedStockout: true,
+      hasLocalizedLowStock: false,
+    };
+    return [newRow, ...prev];
+  };
+
   const handleImportSuccess = (count: number, filename: string) => {
     addToast({
       type: "success",
@@ -57,112 +172,21 @@ export default function InventoryLedgerPage() {
     });
   };
 
+  const handleImportInventory = (rows: OpeningStockInput[], filename: string) => {
+    setLedgerRows((prev) =>
+      rows.reduce((acc, row) => applyOpeningStockToLedger(acc, row), prev)
+    );
+    const totalCases = rows.reduce((sum, r) => sum + r.cases, 0);
+    addToast({
+      type: "success",
+      title: "Stock Import Completed",
+      description: `Credited ${rows.length} stock ${rows.length === 1 ? "line" : "lines"} (${totalCases.toLocaleString()} cases) from "${filename}".`,
+    });
+  };
+
   // Record Opening Stock Handler
   const handleRecordOpeningStock = (data: OpeningStockInput) => {
-    setLedgerRows((prev) => {
-      const existingIndex = prev.findIndex((r) => r.variantId === data.variantId);
-      if (existingIndex >= 0) {
-        return prev.map((r) => {
-          if (r.variantId !== data.variantId) return r;
-          const factor = r.caseFactor || 24;
-          const updatedTotalQty = r.totalQty + data.quantityBase;
-          const updatedCases = Math.floor(updatedTotalQty / factor);
-
-          let updatedCentralQty = r.centralQty;
-          let updatedDepotQty = r.depotQty;
-          const updatedDistributorQtys = { ...r.distributorQuantities };
-
-          if (data.locationId === "loc-cen-01") {
-            updatedCentralQty += data.quantityBase;
-          } else if (data.locationId === "loc-dep-01") {
-            updatedDepotQty += data.quantityBase;
-          } else if (data.locationId === "loc-dwh-01") {
-            updatedDistributorQtys["dist-001"] = (updatedDistributorQtys["dist-001"] || 0) + data.quantityBase;
-          } else if (data.locationId === "loc-dwh-02") {
-            updatedDistributorQtys["dist-002"] = (updatedDistributorQtys["dist-002"] || 0) + data.quantityBase;
-          }
-
-          const updatedNodes = (r.nodeStocks || []).map((node) => {
-            if (node.locationId === data.locationId) {
-              const nodeQty = node.quantity + data.quantityBase;
-              const nodeCases = Math.floor(nodeQty / factor);
-              return {
-                ...node,
-                quantity: nodeQty,
-                cases: nodeCases,
-                status: (nodeQty <= 0
-                  ? "out_of_stock"
-                  : nodeCases <= node.reorderCases
-                  ? "low_stock"
-                  : "available") as any,
-              };
-            }
-            return node;
-          });
-
-          const physicalNodes = updatedNodes.filter((n) => n.locationType !== "in_transit");
-          return {
-            ...r,
-            totalQty: updatedTotalQty,
-            centralQty: updatedCentralQty,
-            depotQty: updatedDepotQty,
-            distributorQuantities: updatedDistributorQtys,
-            status: (updatedTotalQty <= 0
-              ? "out_of_stock"
-              : updatedCases <= (r.reorderPointCases || 20)
-              ? "low_stock"
-              : "available") as any,
-            nodeStocks: updatedNodes,
-            stockedNodeCount: physicalNodes.filter((n) => n.quantity > 0).length,
-            hasLocalizedStockout: physicalNodes.some((n) => n.quantity <= 0),
-            hasLocalizedLowStock: physicalNodes.some((n) => n.status === "low_stock" || n.status === "out_of_stock"),
-          };
-        });
-      }
-
-      // If SKU is not yet in ledger, create initial row
-      const newRow: InventoryLedgerRow = {
-        variantId: data.variantId,
-        skuCode: data.skuCode,
-        productName: data.variantName,
-        variantName: data.variantName,
-        brand: "Himalayan",
-        category: "FMCG",
-        baseUnit: "pack",
-        caseFactor: 24,
-        caseUnitName: "Case",
-        centralQty: data.locationId === "loc-cen-01" ? data.quantityBase : 0,
-        depotQty: data.locationId === "loc-dep-01" ? data.quantityBase : 0,
-        inTransitQty: 0,
-        distributorQuantities: {
-          "dist-001": data.locationId === "loc-dwh-01" ? data.quantityBase : 0,
-          "dist-002": data.locationId === "loc-dwh-02" ? data.quantityBase : 0,
-        },
-        totalQty: data.quantityBase,
-        reorderPointCases: 20,
-        primaryLocation: data.locationName,
-        status: "available",
-        nodeStocks: [
-          {
-            locationId: data.locationId,
-            locationName: data.locationName,
-            locationCode: data.locationId === "loc-cen-01" ? "WH-CEN-01" : "WH-DEP-01",
-            locationType: data.locationId === "loc-cen-01" ? "central_warehouse" : "depot",
-            operatingEntity: "Company-Owned",
-            city: "Nepal",
-            quantity: data.quantityBase,
-            cases: data.cases,
-            reorderCases: 10,
-            status: "available",
-          },
-        ],
-        stockedNodeCount: 1,
-        totalNodeCount: 4,
-        hasLocalizedStockout: true,
-        hasLocalizedLowStock: false,
-      };
-      return [newRow, ...prev];
-    });
+    setLedgerRows((prev) => applyOpeningStockToLedger(prev, data));
 
     addToast({
       type: "success",
@@ -644,6 +668,7 @@ export default function InventoryLedgerPage() {
         onClose={() => setIsImportModalOpen(false)}
         type="inventory"
         onSuccess={handleImportSuccess}
+        onImportInventory={handleImportInventory}
       />
 
       {/* 3. Add Opening Stock Modal */}

@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// Prisma Schema for Nepal FMCG Inventory & Distribution Management System
+// Prisma ORM 7 + PostgreSQL (Supabase)
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +8,1365 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum OrganizationType {
+  COMPANY
+  DISTRIBUTOR
+}
+
+enum OrganizationStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum DistributorMode {
+  COMPANY_SPONSORED
+  INDEPENDENT
+}
+
+enum SponsorshipStatus {
+  ACTIVE
+  UPGRADED
+  TERMINATED
+}
+
+enum ApplicationType {
+  COMPANY_REGISTRATION
+  INDEPENDENT_DISTRIBUTOR
+  DISTRIBUTOR_UPGRADE
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+  ACTIVATED
+}
+
+enum UserRole {
+  PLATFORM_ADMIN
+  COMPANY_ADMIN
+  COMPANY_EMPLOYEE
+  DISTRIBUTOR_ADMIN
+  DISTRIBUTOR_EMPLOYEE
+  SALESMAN
+}
+
+enum UserStatus {
+  PENDING_ACTIVATION
+  ACTIVE
+  DISABLED
+}
+
+enum InvitationType {
+  EMPLOYEE
+  SALESMAN
+  SPONSORED_DISTRIBUTOR
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+  REJECTED
+}
+
+enum ConnectionInitiator {
+  COMPANY
+  DISTRIBUTOR
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  DISCONTINUED
+  ARCHIVED
+}
+
+enum VariantStatus {
+  ACTIVE
+  DISCONTINUED
+  ARCHIVED
+}
+
+enum WarehouseType {
+  CENTRAL_WAREHOUSE
+  DEPOT
+  DISTRIBUTOR_GODOWN
+  IN_TRANSIT
+}
+
+enum StockMovementType {
+  OPENING_BALANCE
+  PURCHASE_RECEIPT
+  DISPATCH_OUT
+  DISPATCH_IN_TRANSIT
+  GOODS_RECEIPT
+  STOCK_TRANSFER_OUT
+  STOCK_TRANSFER_IN
+  INVOICE_SALE
+  SALES_RETURN
+  DAMAGE_WRITE_OFF
+  ADJUSTMENT_ADD
+  ADJUSTMENT_REMOVE
+  REVERSAL
+}
+
+enum AdjustmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AdjustmentDirection {
+  ADD
+  REMOVE
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PARTLY_DISPATCHED
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum DispatchStatus {
+  IN_TRANSIT
+  PARTIALLY_RECEIVED
+  COMPLETED
+  COMPLETED_WITH_DISCREPANCY
+  CANCELLED
+}
+
+enum GoodsReceiptStatus {
+  COMPLETED
+  COMPLETED_WITH_DISCREPANCY
+}
+
+enum DiscrepancyReason {
+  SHORT_RECEIVED
+  DAMAGED_IN_TRANSIT
+  MISSING
+  WRONG_ITEM
+  PACKAGING_LEAKAGE
+}
+
+enum StockTransferStatus {
+  PENDING
+  IN_TRANSIT
+  COMPLETED
+  COMPLETED_WITH_DISCREPANCY
+  CANCELLED
+}
+
+enum SalesmanActivityStatus {
+  ACTIVE
+  IDLE
+  INACTIVE
+}
+
+enum RetailerOrderStatus {
+  NEW
+  PARTLY_INVOICED
+  INVOICED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+enum NotificationType {
+  APPLICATION_STATUS
+  INVITATION
+  CONNECTION_REQUEST
+  ORDER_STATUS
+  DISPATCH_ALERT
+  GOODS_RECEIPT_DISCREPANCY
+  LOW_STOCK
+  EXPIRY_ALERT
+  SYSTEM
+}
+
+// ============================================================================
+// 1. ORGANIZATIONS, SETTINGS & APPLICATIONS
+// ============================================================================
+
+model Organization {
+  id                        String             @id @default(uuid()) @db.Uuid
+  type                      OrganizationType
+  code                      String             @unique
+  name                      String
+  legalName                 String?
+  panVat                    String?
+  email                     String?
+  phone                     String?
+  address                   String?
+  city                      String?
+  territory                 String?
+  status                    OrganizationStatus @default(ACTIVE)
+  distributorMode           DistributorMode?
+  upgradedToIndependentAt   DateTime?
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  settings                  OrganizationSettings?
+  users                     User[]
+  invitationsSent           UserInvitation[]   @relation("InvitingOrg")
+  invitationsTargeting      UserInvitation[]   @relation("TargetOrg")
+  applicationsCreated       OrganizationApplication[] @relation("CreatedOrgApplication")
+  upgradeApplications       OrganizationApplication[] @relation("UpgradeOrgApplication")
+
+  companyConnections        CompanyDistributorConnection[] @relation("CompanyConnections")
+  distributorConnections    CompanyDistributorConnection[] @relation("DistributorConnections")
+
+  suppliers                 Supplier[]         @relation("OrgSuppliers")
+  linkedAsSupplier          Supplier[]         @relation("SupplierLinkedCompany")
+
+  categories                Category[]
+  products                  Product[]
+  variants                  ProductVariant[]
+  batches                   Batch[]
+  productSharesGiven        ProductShare[]     @relation("CompanyProductShares")
+  productSharesReceived     ProductShare[]     @relation("DistributorProductShares")
+  distributorProductLinks   DistributorProductLink[] @relation("DistributorVariantLinks")
+  companyProductLinks       DistributorProductLink[] @relation("CompanyVariantLinks")
+
+  warehouses                Warehouse[]
+  inventoryBalances         InventoryBalance[]
+  stockMovements            StockMovement[]
+  stockCounts               StockCount[]
+  adjustmentRequests        StockAdjustmentRequest[]
+
+  buyerPurchaseOrders       PurchaseOrder[]    @relation("BuyerPurchaseOrders")
+  sellerPurchaseOrders      PurchaseOrder[]    @relation("SellerPurchaseOrders")
+  dispatchesSent            Dispatch[]         @relation("DispatchesSent")
+  dispatchesReceived        Dispatch[]         @relation("DispatchesReceived")
+  goodsReceipts             GoodsReceipt[]
+  stockTransfers            StockTransfer[]
+
+  beats                     Beat[]
+  salesmanProfiles          SalesmanProfile[]
+  retailers                 Retailer[]
+  retailerOrders            RetailerOrder[]
+  invoices                  Invoice[]
+
+  notifications             Notification[]
+  auditLogs                 AuditLog[]
+  distributorSponsorships   DistributorSponsorship[] @relation("DistributorSponsorships")
+  companySponsorships       DistributorSponsorship[] @relation("CompanySponsorships")
+
+  @@index([type, status])
+}
+
+model OrganizationSettings {
+  id                       String       @id @default(uuid()) @db.Uuid
+  organizationId           String       @unique @db.Uuid
+  currency                 String       @default("NPR")
+  timezone                 String       @default("Asia/Kathmandu")
+  panVat                   String?
+  fiscalYearStartMonth     Int          @default(4)
+  lowStockThresholdCases   Int          @default(10)
+  expiryWarningDays        Int          @default(90)
+  expiryCriticalDays       Int          @default(30)
+  allowNegativeStock       Boolean      @default(false)
+  autoApprovePrimaryOrders Boolean      @default(false)
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
+
+  organization             Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model OrganizationApplication {
+  id                    String            @id @default(uuid()) @db.Uuid
+  applicationType       ApplicationType
+  status                ApplicationStatus @default(SUBMITTED)
+  applicantName         String
+  applicantEmail        String
+  applicantPhone        String
+  organizationName      String
+  panVat                String?
+  address               String?
+  city                  String?
+  territory             String?
+  documentsJson         Json?
+  reviewNotes           String?
+  rejectionReason       String?
+  infoRequestedMessage  String?
+  reviewedById          String?           @db.Uuid
+  reviewedAt            DateTime?
+  createdOrganizationId String?           @db.Uuid
+  targetOrganizationId  String?           @db.Uuid
+  activationTokenHash   String?           @unique
+  activationExpiresAt   DateTime?
+  activatedAt           DateTime?
+  submittedAt           DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  reviewedBy            User?             @relation("ApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdOrganization   Organization?     @relation("CreatedOrgApplication", fields: [createdOrganizationId], references: [id], onDelete: SetNull)
+  targetOrganization    Organization?     @relation("UpgradeOrgApplication", fields: [targetOrganizationId], references: [id], onDelete: SetNull)
+  sponsorshipUpgrades   DistributorSponsorship[] @relation("SponsorshipUpgradeApplication")
+
+  @@index([status, applicationType])
+  @@index([applicantEmail])
+}
+
+// ============================================================================
+// 2. USERS, ROLES, SCOPES & INVITATIONS
+// ============================================================================
+
+model User {
+  id                   String     @id @db.Uuid
+  organizationId       String?    @db.Uuid // Null ONLY for PLATFORM_ADMIN; every other user belongs to exactly ONE organization
+  role                 UserRole
+  status               UserStatus @default(PENDING_ACTIVATION)
+  firstName            String
+  lastName             String
+  email                String     @unique
+  phone                String?
+  employeeCode         String?
+  emailVerifiedAt      DateTime?
+  lastLoginAt          DateTime?
+  lastActiveAt         DateTime?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  organization         Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  warehouseScopes      UserWarehouseScope[]
+  salesmanProfile      SalesmanProfile?
+
+  invitationsSent      UserInvitation[] @relation("InvitedByUser")
+  invitationAccepted   UserInvitation?  @relation("CreatedFromInvitation")
+  applicationsReviewed OrganizationApplication[] @relation("ApplicationReviewer")
+
+  connectionsRequested CompanyDistributorConnection[] @relation("ConnectionRequestedBy")
+  connectionsApproved  CompanyDistributorConnection[] @relation("ConnectionApprovedBy")
+
+  stockMovementsCreated    StockMovement[]          @relation("StockMovementCreatedBy")
+  stockCountsCreated       StockCount[]             @relation("StockCountCreatedBy")
+  adjustmentsRequested     StockAdjustmentRequest[] @relation("AdjustmentRequestedBy")
+  adjustmentsDecided       StockAdjustmentRequest[] @relation("AdjustmentDecidedBy")
+
+  purchaseOrdersCreated    PurchaseOrder[]          @relation("PurchaseOrderCreatedBy")
+  purchaseOrdersApproved   PurchaseOrder[]          @relation("PurchaseOrderApprovedBy")
+  dispatchesCreated        Dispatch[]               @relation("DispatchCreatedBy")
+  goodsReceiptsReceived    GoodsReceipt[]           @relation("GoodsReceiptReceivedBy")
+  stockTransfersCreated    StockTransfer[]          @relation("StockTransferCreatedBy")
+
+  retailerOrdersBooked     RetailerOrder[]          @relation("RetailerOrderSalesman")
+  invoicesCreated          Invoice[]                @relation("InvoiceCreatedBy")
+  invoicesConfirmed        Invoice[]                @relation("InvoiceConfirmedBy")
+
+  notifications            Notification[]
+  auditLogs                AuditLog[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, employeeCode])
+  @@index([organizationId, role, status])
+}
+
+model UserWarehouseScope {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  userId         String       @db.Uuid
+  warehouseId    String       @db.Uuid
+  createdAt      DateTime     @default(now())
+
+  user           User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  warehouse      Warehouse    @relation(fields: [warehouseId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([userId, warehouseId])
+  @@index([organizationId, userId])
+  @@index([warehouseId])
+}
+
+model UserInvitation {
+  id                   String           @id @default(uuid()) @db.Uuid
+  invitationType       InvitationType
+  organizationId       String           @db.Uuid
+  targetOrganizationId String?          @db.Uuid
+  email                String
+  firstName            String?
+  lastName             String?
+  phone                String?
+  role                 UserRole
+  tokenHash            String           @unique
+  status               InvitationStatus @default(PENDING)
+  expiresAt            DateTime
+  acceptedAt           DateTime?
+  invitedById          String           @db.Uuid
+  createdUserId        String?          @unique @db.Uuid
+  metadata             Json?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  organization         Organization     @relation("InvitingOrg", fields: [organizationId], references: [id], onDelete: Cascade)
+  targetOrganization   Organization?    @relation("TargetOrg", fields: [targetOrganizationId], references: [id], onDelete: SetNull)
+  invitedBy            User             @relation("InvitedByUser", fields: [invitedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdUser          User?            @relation("CreatedFromInvitation", fields: [createdUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([email, status])
+}
+
+// ============================================================================
+// 3. COMPANY–DISTRIBUTOR CONNECTIONS & GRANULAR PERMISSIONS
+// ============================================================================
+
+model CompanyDistributorConnection {
+  id                                    String              @id @default(uuid()) @db.Uuid
+  companyId                             String              @db.Uuid
+  distributorId                         String              @db.Uuid
+  status                                ConnectionStatus    @default(PENDING)
+  initiatedBy                           ConnectionInitiator
+  requestedByUserId                     String              @db.Uuid
+  approvedByUserId                      String?             @db.Uuid
+  distributorCodeForCompany             String?
+  isSponsored                           Boolean             @default(false)
+
+  // Granular visibility & operational permissions
+  allowCompanyViewOwnProductStock       Boolean             @default(false)
+  allowCompanyViewAggregatedSecondary   Boolean             @default(true)
+  allowPrimaryOrdering                  Boolean             @default(true)
+  allowDirectDispatch                   Boolean             @default(true)
+
+  notes                                 String?
+  connectedAt                           DateTime?
+  terminatedAt                          DateTime?
+  createdAt                             DateTime            @default(now())
+  updatedAt                             DateTime            @updatedAt
+
+  company                               Organization        @relation("CompanyConnections", fields: [companyId], references: [id], onDelete: Cascade)
+  distributor                           Organization        @relation("DistributorConnections", fields: [distributorId], references: [id], onDelete: Cascade)
+  requestedBy                           User                @relation("ConnectionRequestedBy", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  approvedBy                            User?               @relation("ConnectionApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+
+  productShares                         ProductShare[]
+  purchaseOrders                        PurchaseOrder[]
+  dispatches                            Dispatch[]
+  sponsorships                          DistributorSponsorship[]
+
+  @@unique([id, companyId, distributorId])
+  // Note: PostgreSQL partial unique index enforces at most one PENDING/ACTIVE/SUSPENDED row per (companyId, distributorId),
+  // allowing re-requests after REJECTED or TERMINATED while preserving connection history.
+  @@index([companyId, distributorId, status])
+  @@index([distributorId, status])
+  @@index([companyId, status])
+}
+
+// Preserves immutable sponsorship & upgrade history when a COMPANY_SPONSORED distributor upgrades to INDEPENDENT
+model DistributorSponsorship {
+  id                      String            @id @default(uuid()) @db.Uuid
+  distributorId           String            @db.Uuid
+  companyId               String            @db.Uuid
+  connectionId            String?           @db.Uuid
+  upgradeApplicationId    String?           @db.Uuid
+  status                  SponsorshipStatus @default(ACTIVE)
+  startedAt               DateTime          @default(now())
+  upgradedToIndependentAt DateTime?
+  endedAt                 DateTime?
+  notes                   String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  distributor             Organization                  @relation("DistributorSponsorships", fields: [distributorId], references: [id], onDelete: Restrict)
+  company                 Organization                  @relation("CompanySponsorships", fields: [companyId], references: [id], onDelete: Restrict)
+  connection              CompanyDistributorConnection? @relation(fields: [connectionId, companyId, distributorId], references: [id, companyId, distributorId], onDelete: Restrict)
+  upgradeApplication      OrganizationApplication?      @relation("SponsorshipUpgradeApplication", fields: [upgradeApplicationId], references: [id], onDelete: SetNull)
+
+  @@index([distributorId, status])
+  @@index([companyId, status])
+}
+
+// ============================================================================
+// 4. EXTERNAL SUPPLIERS (FOR INDEPENDENT DISTRIBUTORS)
+// ============================================================================
+
+model Supplier {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  linkedCompanyId String?      @db.Uuid
+  code            String
+  name            String
+  panVat          String?
+  contactPerson   String?
+  phone           String?
+  email           String?
+  address         String?
+  status          RecordStatus @default(ACTIVE)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  organization    Organization  @relation("OrgSuppliers", fields: [organizationId], references: [id], onDelete: Cascade)
+  linkedCompany   Organization? @relation("SupplierLinkedCompany", fields: [linkedCompanyId], references: [id], onDelete: SetNull)
+  products        Product[]
+  purchaseOrders  PurchaseOrder[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+// ============================================================================
+// 5. PRIVATE CATALOGS, VARIANTS, BATCHES, SHARING & LINKING
+// ============================================================================
+
+model Category {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  code           String
+  name           String
+  description    String?
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products       Product[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model Product {
+  id              String        @id @default(uuid()) @db.Uuid
+  organizationId  String        @db.Uuid
+  categoryId      String?       @db.Uuid
+  supplierId      String?       @db.Uuid
+  sourceProductId String?       @db.Uuid
+  name            String
+  brand           String
+  tracksBatch     Boolean       @default(true)
+  tracksExpiry    Boolean       @default(true)
+  status          ProductStatus @default(ACTIVE)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category        Category?     @relation(fields: [categoryId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  supplier        Supplier?     @relation(fields: [supplierId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  sourceProduct   Product?      @relation("LinkedSourceProduct", fields: [sourceProductId], references: [id], onDelete: SetNull)
+  derivedProducts Product[]     @relation("LinkedSourceProduct")
+
+  variants        ProductVariant[]
+  productShares   ProductShare[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status])
+  @@index([sourceProductId])
+}
+
+model ProductVariant {
+  id              String        @id @default(uuid()) @db.Uuid
+  organizationId  String        @db.Uuid
+  productId       String        @db.Uuid
+  sourceVariantId String?       @db.Uuid
+  skuCode         String
+  variantName     String
+  sizeValue       Decimal?      @db.Decimal(10, 3)
+  sizeUnit        String?
+  barcode         String?
+  baseUnit        String        @default("piece")
+  shelfLifeDays   Int?
+  mrp             Decimal?      @db.Decimal(12, 2)
+  tradePrice      Decimal?      @db.Decimal(12, 2)
+  taxCode         String?
+  status          VariantStatus @default(ACTIVE)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product         Product       @relation(fields: [productId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  sourceVariant   ProductVariant?  @relation("LinkedSourceVariant", fields: [sourceVariantId], references: [id], onDelete: SetNull)
+  derivedVariants ProductVariant[] @relation("LinkedSourceVariant")
+
+  units                   VariantUnit[]
+  batches                 Batch[]
+  productShares           ProductShare[]
+  distributorLinks        DistributorProductLink[] @relation("DistributorLinkedVariant")
+  companyLinks            DistributorProductLink[] @relation("CompanySharedVariant")
+
+  inventoryBalances       InventoryBalance[]
+  stockMovements          StockMovement[]
+  stockCounts             StockCount[]
+  adjustmentRequests      StockAdjustmentRequest[]
+  purchaseOrderLines      PurchaseOrderLine[]
+  dispatchLines           DispatchLine[]
+  goodsReceiptLines       GoodsReceiptLine[]
+  stockTransferLines      StockTransferLine[]
+  retailerOrderLines      RetailerOrderLine[]
+  invoiceLines            InvoiceLine[]
+
+  @@unique([id, organizationId])
+  @@unique([id, organizationId, productId])
+  @@unique([organizationId, skuCode])
+  @@index([organizationId, status])
+  @@index([organizationId, barcode])
+  @@index([productId])
+  @@index([sourceVariantId])
+}
+
+model VariantUnit {
+  id           String         @id @default(uuid()) @db.Uuid
+  variantId    String         @db.Uuid
+  unitName     String         // e.g., Case, Box, Carton
+  factorToBase Int            // e.g., 24 (1 Case = 24 Base Units)
+  createdAt    DateTime       @default(now())
+
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, unitName])
+}
+
+model ProductShare {
+  id               String                       @id @default(uuid()) @db.Uuid
+  companyId        String                       @db.Uuid
+  distributorId    String                       @db.Uuid
+  connectionId     String                       @db.Uuid
+  productId        String                       @db.Uuid
+  variantId        String?                      @db.Uuid
+  agreedTradePrice Decimal?                     @db.Decimal(12, 2)
+  isActive         Boolean                      @default(true)
+  sharedAt         DateTime                     @default(now())
+  revokedAt        DateTime?
+  createdAt        DateTime                     @default(now())
+  updatedAt        DateTime                     @updatedAt
+
+  company          Organization                 @relation("CompanyProductShares", fields: [companyId], references: [id], onDelete: Cascade)
+  distributor      Organization                 @relation("DistributorProductShares", fields: [distributorId], references: [id], onDelete: Cascade)
+  connection       CompanyDistributorConnection @relation(fields: [connectionId, companyId, distributorId], references: [id, companyId, distributorId], onDelete: Cascade)
+  product          Product                      @relation(fields: [productId, companyId], references: [id, organizationId], onDelete: Cascade)
+  variant          ProductVariant?              @relation(fields: [variantId, companyId, productId], references: [id, organizationId, productId], onDelete: Cascade)
+
+  // Note: PostgreSQL requires a partial unique index WHERE "variantId" IS NULL (or NULLS NOT DISTINCT) in migration SQL
+  @@unique([connectionId, productId, variantId])
+  @@index([distributorId, isActive])
+  @@index([companyId, productId])
+  @@index([variantId])
+}
+
+model DistributorProductLink {
+  id                   String         @id @default(uuid()) @db.Uuid
+  distributorId        String         @db.Uuid
+  distributorVariantId String         @db.Uuid
+  companyId            String         @db.Uuid
+  companyVariantId     String         @db.Uuid
+  isActive             Boolean        @default(true)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  distributor          Organization   @relation("DistributorVariantLinks", fields: [distributorId], references: [id], onDelete: Cascade)
+  distributorVariant   ProductVariant @relation("DistributorLinkedVariant", fields: [distributorVariantId, distributorId], references: [id, organizationId], onDelete: Cascade)
+  company              Organization   @relation("CompanyVariantLinks", fields: [companyId], references: [id], onDelete: Cascade)
+  companyVariant       ProductVariant @relation("CompanySharedVariant", fields: [companyVariantId, companyId], references: [id, organizationId], onDelete: Cascade)
+  goodsReceiptLines    GoodsReceiptLine[]
+
+  @@unique([id, distributorId, distributorVariantId])
+  @@unique([id, distributorId, distributorVariantId, companyId, companyVariantId], map: "DistributorProductLink_full_mapping_key")
+  @@unique([distributorId, distributorVariantId, companyVariantId])
+  @@index([companyId, companyVariantId])
+  @@index([distributorId, isActive])
+}
+
+model Batch {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  variantId      String         @db.Uuid
+  batchCode      String
+  mfgDate        DateTime       @db.Date
+  expiryDate     DateTime       @db.Date
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  variant        ProductVariant @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  inventoryBalances  InventoryBalance[]
+  stockMovements     StockMovement[]
+  stockCounts        StockCount[]
+  adjustmentRequests StockAdjustmentRequest[]
+  dispatchLines      DispatchLine[]
+  goodsReceiptLines  GoodsReceiptLine[]
+  stockTransferLines StockTransferLine[]
+  invoiceLines       InvoiceLine[]
+
+  @@unique([id, organizationId])
+  @@unique([id, organizationId, variantId])
+  @@unique([organizationId, variantId, batchCode])
+  @@index([organizationId, expiryDate])
+}
+
+// ============================================================================
+// 6. WAREHOUSES / GODOWNS & INVENTORY LEDGER
+// ============================================================================
+
+model Warehouse {
+  id                String        @id @default(uuid()) @db.Uuid
+  organizationId    String        @db.Uuid
+  code              String
+  name              String
+  type              WarehouseType
+  address           String
+  city              String?
+  capacityCases     Int?
+  supervisorName    String?
+  supervisorContact String?
+  isSystem          Boolean       @default(false) // True for system-managed IN_TRANSIT node
+  status            RecordStatus  @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userScopes        UserWarehouseScope[]
+
+  inventoryBalances InventoryBalance[]
+  movementsFrom     StockMovement[] @relation("MovementFromWarehouse")
+  movementsTo       StockMovement[] @relation("MovementToWarehouse")
+  stockCounts       StockCount[]
+  adjustments       StockAdjustmentRequest[]
+
+  purchaseOrdersDestination PurchaseOrder[] @relation("PODestinationWarehouse")
+  dispatchesFrom            Dispatch[]      @relation("DispatchFromWarehouse")
+  dispatchesTo              Dispatch[]      @relation("DispatchToWarehouse")
+  dispatchesInTransit       Dispatch[]      @relation("DispatchInTransitWarehouse")
+  goodsReceipts             GoodsReceipt[]
+  transfersFrom             StockTransfer[] @relation("TransferFromWarehouse")
+  transfersTo               StockTransfer[] @relation("TransferToWarehouse")
+  invoices                  Invoice[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, code])
+  @@index([organizationId, type, status])
+}
+
+model InventoryBalance {
+  id                String         @id @default(uuid()) @db.Uuid
+  organizationId    String         @db.Uuid
+  warehouseId       String         @db.Uuid
+  variantId         String         @db.Uuid
+  batchId           String?        @db.Uuid
+  quantityBase      Decimal        @default(0) @db.Decimal(14, 4)
+  reservedBase      Decimal        @default(0) @db.Decimal(14, 4)
+  reorderLevelCases Int?
+  updatedAt         DateTime       @updatedAt
+
+  organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  warehouse         Warehouse      @relation(fields: [warehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant           ProductVariant @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  batch             Batch?         @relation(fields: [batchId, organizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+
+  // Note: PostgreSQL treats NULL batchId as distinct in standard UNIQUE; migration SQL must add NULLS NOT DISTINCT or a partial unique index WHERE "batchId" IS NULL
+  @@unique([warehouseId, variantId, batchId])
+  @@index([organizationId, variantId])
+  @@index([organizationId, warehouseId])
+}
+
+model StockMovement {
+  id                  String            @id @default(uuid()) @db.Uuid
+  organizationId      String            @db.Uuid
+  variantId           String            @db.Uuid
+  batchId             String?           @db.Uuid
+  fromWarehouseId     String?           @db.Uuid
+  toWarehouseId       String?           @db.Uuid
+  movementType        StockMovementType
+  quantityBase        Decimal           @db.Decimal(14, 4) // Always positive; direction is determined by movementType & from/to warehouses
+  movementDate        DateTime          @db.Date
+  referenceNo         String?
+  reasonCode          String?
+  notes               String?
+  purchaseOrderId     String?           @db.Uuid
+  dispatchId          String?           @db.Uuid
+  goodsReceiptId      String?           @db.Uuid
+  stockTransferId     String?           @db.Uuid
+  invoiceId           String?           @db.Uuid
+  invoiceLineId       String?           @db.Uuid
+  adjustmentRequestId String?           @db.Uuid
+  reversesMovementId  String?           @unique @db.Uuid
+  idempotencyKey      String?
+  createdById         String            @db.Uuid
+  createdAt           DateTime          @default(now())
+
+  organization        Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  variant             ProductVariant    @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  batch               Batch?            @relation(fields: [batchId, organizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+  fromWarehouse       Warehouse?        @relation("MovementFromWarehouse", fields: [fromWarehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  toWarehouse         Warehouse?        @relation("MovementToWarehouse", fields: [toWarehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  purchaseOrder       PurchaseOrder?    @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  dispatch            Dispatch?         @relation(fields: [dispatchId], references: [id], onDelete: Restrict)
+  goodsReceipt        GoodsReceipt?     @relation(fields: [goodsReceiptId, organizationId], references: [id, receiverOrganizationId], onDelete: Restrict)
+  stockTransfer       StockTransfer?    @relation(fields: [stockTransferId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  invoice             Invoice?          @relation(fields: [invoiceId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  invoiceLine         InvoiceLine?      @relation(fields: [invoiceLineId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  adjustmentRequest   StockAdjustmentRequest? @relation(fields: [adjustmentRequestId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  reversesMovement    StockMovement?    @relation("MovementReversal", fields: [reversesMovementId], references: [id], onDelete: Restrict)
+  reversedBy          StockMovement?    @relation("MovementReversal")
+  createdBy           User              @relation("StockMovementCreatedBy", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, idempotencyKey])
+  // Allows multiple FIFO batch deductions per invoiceLineId; PostgreSQL migration SQL adds partial unique index for batchId IS NULL
+  @@unique([organizationId, invoiceLineId, batchId, movementType])
+  @@index([organizationId, movementDate])
+  @@index([organizationId, variantId])
+  @@index([organizationId, invoiceLineId])
+  @@index([organizationId, batchId])
+  @@index([dispatchId])
+  @@index([goodsReceiptId])
+  @@index([invoiceId])
+  @@index([stockTransferId])
+  @@index([adjustmentRequestId])
+  @@index([purchaseOrderId])
+}
+
+model StockCount {
+  id                  String         @id @default(uuid()) @db.Uuid
+  organizationId      String         @db.Uuid
+  warehouseId         String         @db.Uuid
+  variantId           String         @db.Uuid
+  batchId             String?        @db.Uuid
+  asOfDate            DateTime       @db.Date
+  countedQuantityBase Decimal        @db.Decimal(14, 4)
+  systemQuantityBase  Decimal        @db.Decimal(14, 4)
+  varianceBase        Decimal        @db.Decimal(14, 4)
+  notes               String?
+  createdById         String         @db.Uuid
+  createdAt           DateTime       @default(now())
+
+  organization        Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  warehouse           Warehouse      @relation(fields: [warehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant             ProductVariant @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  batch               Batch?         @relation(fields: [batchId, organizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+  createdBy           User           @relation("StockCountCreatedBy", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, warehouseId, asOfDate])
+}
+
+model StockAdjustmentRequest {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  warehouseId    String              @db.Uuid
+  variantId      String              @db.Uuid
+  batchId        String?             @db.Uuid
+  direction      AdjustmentDirection
+  quantityBase   Decimal             @db.Decimal(14, 4)
+  reasonCode     String
+  notes          String?
+  status         AdjustmentStatus    @default(PENDING)
+  requestedById  String              @db.Uuid
+  decidedById    String?             @db.Uuid
+  decidedAt      DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  warehouse      Warehouse           @relation(fields: [warehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant        ProductVariant      @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  batch          Batch?              @relation(fields: [batchId, organizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+  requestedBy    User                @relation("AdjustmentRequestedBy", fields: [requestedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+  decidedBy      User?               @relation("AdjustmentDecidedBy", fields: [decidedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  movements      StockMovement[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status])
+}
+
+// ============================================================================
+// 7. PRIMARY PROCUREMENT: PURCHASE ORDERS, DISPATCHES & GOODS RECEIPTS
+// ============================================================================
+
+model PurchaseOrder {
+  id                     String              @id @default(uuid()) @db.Uuid
+  poNumber               String
+  buyerOrganizationId    String              @db.Uuid
+  sellerOrganizationId   String?             @db.Uuid // Set when ordering from a connected platform Company
+  externalSupplierId     String?             @db.Uuid // Set when an Independent Distributor orders from an external Supplier
+  connectionId           String?             @db.Uuid
+  destinationWarehouseId String?             @db.Uuid
+  status                 PurchaseOrderStatus @default(SUBMITTED)
+  requestedDate          DateTime            @db.Date
+  expectedDate           DateTime?           @db.Date
+  rejectionReason        String?
+  notes                  String?
+  totalAmountNpr         Decimal             @default(0) @db.Decimal(14, 2)
+  createdById            String              @db.Uuid
+  approvedById           String?             @db.Uuid
+  approvedAt             DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  buyerOrganization      Organization        @relation("BuyerPurchaseOrders", fields: [buyerOrganizationId], references: [id], onDelete: Restrict)
+  sellerOrganization     Organization?       @relation("SellerPurchaseOrders", fields: [sellerOrganizationId], references: [id], onDelete: Restrict)
+  externalSupplier       Supplier?           @relation(fields: [externalSupplierId, buyerOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  connection             CompanyDistributorConnection? @relation(fields: [connectionId, sellerOrganizationId, buyerOrganizationId], references: [id, companyId, distributorId], onDelete: Restrict)
+  destinationWarehouse   Warehouse?          @relation("PODestinationWarehouse", fields: [destinationWarehouseId, buyerOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy              User                @relation("PurchaseOrderCreatedBy", fields: [createdById, buyerOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  approvedBy             User?               @relation("PurchaseOrderApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  lines                  PurchaseOrderLine[]
+  dispatches             Dispatch[]
+  goodsReceipts          GoodsReceipt[]
+  stockMovements         StockMovement[]
+
+  @@unique([id, buyerOrganizationId])
+  @@unique([id, buyerOrganizationId, sellerOrganizationId])
+  @@unique([buyerOrganizationId, poNumber])
+  @@index([sellerOrganizationId, status])
+  @@index([buyerOrganizationId, status])
+  @@index([externalSupplierId])
+  @@index([connectionId])
+}
+
+model PurchaseOrderLine {
+  id                    String         @id @default(uuid()) @db.Uuid
+  purchaseOrderId       String         @db.Uuid
+  buyerOrganizationId   String         @db.Uuid
+  variantOrganizationId String         @db.Uuid // Company org ID for connected POs; buyer org ID for external supplier POs
+  variantId             String         @db.Uuid
+  orderedCases          Decimal        @db.Decimal(12, 2)
+  orderedBaseQty        Decimal        @db.Decimal(14, 4)
+  dispatchedBaseQty     Decimal        @default(0) @db.Decimal(14, 4)
+  receivedBaseQty       Decimal        @default(0) @db.Decimal(14, 4)
+  unitTradePriceNpr     Decimal        @db.Decimal(12, 2)
+  lineTotalNpr          Decimal        @db.Decimal(14, 2)
+
+  purchaseOrder         PurchaseOrder  @relation(fields: [purchaseOrderId, buyerOrganizationId], references: [id, buyerOrganizationId], onDelete: Restrict)
+  variant               ProductVariant @relation(fields: [variantId, variantOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  dispatchLines         DispatchLine[]
+
+  @@unique([id, purchaseOrderId, variantOrganizationId, variantId])
+  @@index([purchaseOrderId])
+  @@index([buyerOrganizationId, variantId])
+  @@index([variantOrganizationId, variantId])
+}
+
+model Dispatch {
+  id                     String         @id @default(uuid()) @db.Uuid
+  challanNumber          String
+  senderOrganizationId   String         @db.Uuid
+  receiverOrganizationId String         @db.Uuid
+  connectionId           String?        @db.Uuid
+  purchaseOrderId        String?        @db.Uuid
+  fromWarehouseId        String         @db.Uuid
+  toWarehouseId          String         @db.Uuid
+  inTransitWarehouseId   String?        @db.Uuid
+  status                 DispatchStatus @default(IN_TRANSIT)
+  dispatchDate           DateTime       @db.Date
+  dispatchedAt           DateTime       @default(now())
+  completedAt            DateTime?
+  vehicleNo              String?
+  driverName             String?
+  driverPhone            String?
+  notes                  String?
+  createdById            String         @db.Uuid
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  senderOrganization     Organization   @relation("DispatchesSent", fields: [senderOrganizationId], references: [id], onDelete: Restrict)
+  receiverOrganization   Organization   @relation("DispatchesReceived", fields: [receiverOrganizationId], references: [id], onDelete: Restrict)
+  connection             CompanyDistributorConnection? @relation(fields: [connectionId, senderOrganizationId, receiverOrganizationId], references: [id, companyId, distributorId], onDelete: Restrict)
+  purchaseOrder          PurchaseOrder? @relation(fields: [purchaseOrderId, receiverOrganizationId, senderOrganizationId], references: [id, buyerOrganizationId, sellerOrganizationId], onDelete: Restrict)
+  fromWarehouse          Warehouse      @relation("DispatchFromWarehouse", fields: [fromWarehouseId, senderOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  toWarehouse            Warehouse      @relation("DispatchToWarehouse", fields: [toWarehouseId, receiverOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  inTransitWarehouse     Warehouse?     @relation("DispatchInTransitWarehouse", fields: [inTransitWarehouseId, senderOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy              User           @relation("DispatchCreatedBy", fields: [createdById, senderOrganizationId], references: [id, organizationId], onDelete: Restrict)
+
+  lines                  DispatchLine[]
+  goodsReceipts          GoodsReceipt[]
+  stockMovements         StockMovement[]
+
+  @@unique([id, senderOrganizationId])
+  @@unique([id, receiverOrganizationId])
+  @@unique([id, senderOrganizationId, purchaseOrderId])
+  @@unique([senderOrganizationId, challanNumber])
+  @@index([receiverOrganizationId, status])
+  @@index([senderOrganizationId, status])
+  @@index([purchaseOrderId])
+  @@index([connectionId])
+}
+
+model DispatchLine {
+  id                   String             @id @default(uuid()) @db.Uuid
+  dispatchId           String             @db.Uuid
+  senderOrganizationId String             @db.Uuid
+  purchaseOrderId      String?            @db.Uuid
+  purchaseOrderLineId  String?            @db.Uuid
+  variantId            String             @db.Uuid
+  batchId              String?            @db.Uuid
+  dispatchedCases      Decimal            @db.Decimal(12, 2)
+  dispatchedBaseQty    Decimal            @db.Decimal(14, 4)
+  receivedBaseQty      Decimal            @default(0) @db.Decimal(14, 4)
+  discrepancyBaseQty   Decimal            @default(0) @db.Decimal(14, 4)
+
+  dispatch             Dispatch           @relation(fields: [dispatchId, senderOrganizationId], references: [id, senderOrganizationId], onDelete: Restrict)
+  purchaseOrderLine    PurchaseOrderLine? @relation(fields: [purchaseOrderLineId, purchaseOrderId, senderOrganizationId, variantId], references: [id, purchaseOrderId, variantOrganizationId, variantId], onDelete: Restrict)
+  variant              ProductVariant     @relation(fields: [variantId, senderOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  batch                Batch?             @relation(fields: [batchId, senderOrganizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+  goodsReceiptLines    GoodsReceiptLine[]
+
+  @@unique([id, senderOrganizationId, variantId])
+  @@index([dispatchId])
+  @@index([purchaseOrderId])
+  @@index([purchaseOrderLineId])
+  @@index([variantId])
+}
+
+model GoodsReceipt {
+  id                     String             @id @default(uuid()) @db.Uuid
+  grnNumber              String
+  receiverOrganizationId String             @db.Uuid
+  dispatchId             String?            @db.Uuid
+  purchaseOrderId        String?            @db.Uuid
+  warehouseId            String             @db.Uuid
+  status                 GoodsReceiptStatus @default(COMPLETED)
+  receivedDate           DateTime           @db.Date
+  receivedAt             DateTime           @default(now())
+  vehicleNo              String?
+  driverName             String?
+  notes                  String?
+  receivedById           String             @db.Uuid
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  receiverOrganization   Organization       @relation(fields: [receiverOrganizationId], references: [id], onDelete: Restrict)
+  dispatch               Dispatch?          @relation(fields: [dispatchId, receiverOrganizationId], references: [id, receiverOrganizationId], onDelete: Restrict)
+  purchaseOrder          PurchaseOrder?     @relation(fields: [purchaseOrderId, receiverOrganizationId], references: [id, buyerOrganizationId], onDelete: Restrict)
+  warehouse              Warehouse          @relation(fields: [warehouseId, receiverOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  receivedBy             User               @relation("GoodsReceiptReceivedBy", fields: [receivedById, receiverOrganizationId], references: [id, organizationId], onDelete: Restrict)
+
+  lines                  GoodsReceiptLine[]
+  stockMovements         StockMovement[]
+
+  @@unique([id, receiverOrganizationId])
+  @@unique([receiverOrganizationId, grnNumber])
+  @@index([receiverOrganizationId, receivedDate])
+  @@index([dispatchId])
+  @@index([purchaseOrderId])
+}
+
+model GoodsReceiptLine {
+  id                       String                  @id @default(uuid()) @db.Uuid
+  goodsReceiptId           String                  @db.Uuid
+  receiverOrganizationId   String                  @db.Uuid
+  dispatchLineId           String?                 @db.Uuid
+  senderOrganizationId     String?                 @db.Uuid
+  companyVariantId         String?                 @db.Uuid
+  distributorProductLinkId String?                 @db.Uuid
+  variantId                String                  @db.Uuid
+  batchId                  String?                 @db.Uuid
+  expectedBaseQty          Decimal                 @db.Decimal(14, 4)
+  receivedBaseQty          Decimal                 @db.Decimal(14, 4) // Only this quantity is credited to destination warehouse stock
+  discrepancyBaseQty       Decimal                 @default(0) @db.Decimal(14, 4)
+  discrepancyReason        DiscrepancyReason?
+  discrepancyNotes         String?
+
+  goodsReceipt             GoodsReceipt            @relation(fields: [goodsReceiptId, receiverOrganizationId], references: [id, receiverOrganizationId], onDelete: Restrict)
+  dispatchLine             DispatchLine?           @relation(fields: [dispatchLineId, senderOrganizationId, companyVariantId], references: [id, senderOrganizationId, variantId], onDelete: Restrict)
+  distributorProductLink   DistributorProductLink? @relation(fields: [distributorProductLinkId, receiverOrganizationId, variantId, senderOrganizationId, companyVariantId], references: [id, distributorId, distributorVariantId, companyId, companyVariantId], onDelete: Restrict)
+  variant                  ProductVariant          @relation(fields: [variantId, receiverOrganizationId], references: [id, organizationId], onDelete: Restrict)
+  batch                    Batch?                  @relation(fields: [batchId, receiverOrganizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+
+  @@index([goodsReceiptId])
+  @@index([dispatchLineId])
+  @@index([distributorProductLinkId])
+  @@index([variantId])
+}
+
+model StockTransfer {
+  id              String              @id @default(uuid()) @db.Uuid
+  organizationId  String              @db.Uuid
+  transferNumber  String
+  fromWarehouseId String              @db.Uuid
+  toWarehouseId   String              @db.Uuid
+  status          StockTransferStatus @default(PENDING)
+  transferDate    DateTime            @db.Date
+  completedAt     DateTime?
+  notes           String?
+  createdById     String              @db.Uuid
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  fromWarehouse   Warehouse           @relation("TransferFromWarehouse", fields: [fromWarehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  toWarehouse     Warehouse           @relation("TransferToWarehouse", fields: [toWarehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy       User                @relation("StockTransferCreatedBy", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  lines           StockTransferLine[]
+  stockMovements  StockMovement[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, transferNumber])
+  @@index([organizationId, status])
+}
+
+model StockTransferLine {
+  id              String         @id @default(uuid()) @db.Uuid
+  stockTransferId String         @db.Uuid
+  organizationId  String         @db.Uuid
+  variantId       String         @db.Uuid
+  batchId         String?        @db.Uuid
+  sentBaseQty     Decimal        @db.Decimal(14, 4)
+  receivedBaseQty Decimal?       @db.Decimal(14, 4)
+
+  stockTransfer   StockTransfer  @relation(fields: [stockTransferId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant         ProductVariant @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  batch           Batch?         @relation(fields: [batchId, organizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+
+  @@index([stockTransferId])
+}
+
+// ============================================================================
+// 8. SECONDARY DISTRIBUTION: BEATS, SALESMEN, RETAILERS, ORDERS & INVOICES
+// ============================================================================
+
+model Beat {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  code           String
+  name           String
+  area           String?
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  salesmen       SalesmanProfile[]
+  retailers      Retailer[]
+  retailerOrders RetailerOrder[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model SalesmanProfile {
+  id             String                 @id @default(uuid()) @db.Uuid
+  userId         String                 @unique @db.Uuid
+  organizationId String                 @db.Uuid
+  salesmanCode   String
+  dateJoined     DateTime               @db.Date
+  assignedBeatId String?                @db.Uuid
+  activityStatus SalesmanActivityStatus @default(ACTIVE)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  user           User                   @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignedBeat   Beat?                  @relation(fields: [assignedBeatId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([userId, organizationId])
+  @@unique([organizationId, salesmanCode])
+  @@index([organizationId, activityStatus])
+}
+
+model Retailer {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  beatId         String?      @db.Uuid
+  code           String
+  name           String
+  proprietorName String?
+  phone          String
+  area           String
+  address        String
+  landmark       String?
+  panVat         String?
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  beat           Beat?        @relation(fields: [beatId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  orders         RetailerOrder[]
+  invoices       Invoice[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@index([organizationId, beatId])
+}
+
+// Salesman-submitted Retailer Order: does NOT reduce stock until confirmed on an Invoice
+model RetailerOrder {
+  id                 String              @id @default(uuid()) @db.Uuid
+  organizationId     String              @db.Uuid
+  orderNumber        String
+  retailerId         String              @db.Uuid
+  salesmanId         String              @db.Uuid
+  beatId             String?             @db.Uuid
+  orderDate          DateTime            @db.Date
+  status             RetailerOrderStatus @default(NEW)
+  totalCases         Decimal             @default(0) @db.Decimal(12, 2)
+  estimatedAmountNpr Decimal             @default(0) @db.Decimal(14, 2)
+  notes              String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  retailer           Retailer            @relation(fields: [retailerId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  salesman           User                @relation("RetailerOrderSalesman", fields: [salesmanId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  beat               Beat?               @relation(fields: [beatId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  lines              RetailerOrderLine[]
+  invoices           Invoice[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, orderNumber])
+  @@index([organizationId, status, orderDate])
+  @@index([organizationId, retailerId])
+  @@index([salesmanId, orderDate])
+}
+
+model RetailerOrderLine {
+  id              String         @id @default(uuid()) @db.Uuid
+  retailerOrderId String         @db.Uuid
+  organizationId  String         @db.Uuid
+  variantId       String         @db.Uuid
+  orderedCases    Decimal        @db.Decimal(12, 2)
+  orderedBaseQty  Decimal        @db.Decimal(14, 4)
+  invoicedBaseQty Decimal        @default(0) @db.Decimal(14, 4)
+  unitPriceNpr    Decimal        @db.Decimal(12, 2)
+
+  retailerOrder   RetailerOrder  @relation(fields: [retailerOrderId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant         ProductVariant @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  invoiceLines    InvoiceLine[]
+
+  @@unique([id, organizationId])
+  @@index([retailerOrderId])
+}
+
+// Confirmed Invoice: reduces Distributor warehouse stock via StockMovement & InventoryBalance
+model Invoice {
+  id              String        @id @default(uuid()) @db.Uuid
+  organizationId  String        @db.Uuid
+  invoiceNumber   String
+  retailerId      String        @db.Uuid
+  retailerOrderId String?       @db.Uuid
+  warehouseId     String        @db.Uuid
+  invoiceDate     DateTime      @db.Date
+  status          InvoiceStatus @default(DRAFT)
+  subtotalNpr     Decimal       @db.Decimal(14, 2)
+  taxAmountNpr    Decimal       @default(0) @db.Decimal(14, 2)
+  discountNpr     Decimal       @default(0) @db.Decimal(14, 2)
+  totalAmountNpr  Decimal       @db.Decimal(14, 2)
+  notes                      String?
+  confirmationIdempotencyKey String?
+  confirmedById              String?       @db.Uuid
+  confirmedAt                DateTime?
+  stockDeductedAt            DateTime?
+  createdById     String        @db.Uuid
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  retailer        Retailer      @relation(fields: [retailerId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  retailerOrder   RetailerOrder? @relation(fields: [retailerOrderId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  warehouse       Warehouse     @relation(fields: [warehouseId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  confirmedBy     User?         @relation("InvoiceConfirmedBy", fields: [confirmedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy       User          @relation("InvoiceCreatedBy", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  lines           InvoiceLine[]
+  stockMovements  StockMovement[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, invoiceNumber])
+  @@unique([organizationId, confirmationIdempotencyKey])
+  @@index([organizationId, status, invoiceDate])
+  @@index([retailerId])
+}
+
+model InvoiceLine {
+  id                  String             @id @default(uuid()) @db.Uuid
+  invoiceId           String             @db.Uuid
+  organizationId      String             @db.Uuid
+  retailerOrderLineId String?            @db.Uuid
+  variantId           String             @db.Uuid
+  batchId             String?            @db.Uuid
+  cases               Decimal            @db.Decimal(12, 2)
+  quantityBase        Decimal            @db.Decimal(14, 4)
+  unitPriceNpr        Decimal            @db.Decimal(12, 2)
+  taxAmountNpr        Decimal            @default(0) @db.Decimal(12, 2)
+  lineTotalNpr        Decimal            @db.Decimal(14, 2)
+
+  invoice             Invoice            @relation(fields: [invoiceId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  retailerOrderLine   RetailerOrderLine? @relation(fields: [retailerOrderLineId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant             ProductVariant     @relation(fields: [variantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  batch               Batch?             @relation(fields: [batchId, organizationId, variantId], references: [id, organizationId, variantId], onDelete: Restrict)
+  stockMovements      StockMovement[]
+
+  @@unique([id, organizationId])
+  @@index([invoiceId])
+}
+
+// ============================================================================
+// 9. NOTIFICATIONS & AUDIT LOGS
+// ============================================================================
+
+model Notification {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String?          @db.Uuid
+  userId         String           @db.Uuid
+  type           NotificationType
+  title          String
+  message        String
+  entityType     String?
+  entityId       String?
+  isRead         Boolean          @default(false)
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+
+  organization   Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model AuditLog {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String?       @db.Uuid
+  actorUserId    String?       @db.Uuid
+  action         String
+  entityType     String
+  entityId       String
+  metadata       Json?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime      @default(now())
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  actorUser      User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
 }

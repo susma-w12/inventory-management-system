@@ -466,7 +466,7 @@ export interface DistributorReceiptLine {
   Dispatched_Cases: number;
   Received_Cases?: number;
   Exception_Cases?: number;
-  Exception_Reason?: "damaged_in_transit" | "short_delivery" | "packaging_leakage" | null;
+  Exception_Reason?: "damaged_in_transit" | "short_delivery" | "short_delivered" | "wrong_item" | "packaging_leakage" | null;
 }
 
 export interface DistributorReceipt {

@@ -93,7 +93,8 @@ nextjs-portal,
     margin: 0 !important;
     background: transparent !important;
   }
-  #printable-a4-tax-invoice {
+  #printable-a4-tax-invoice,
+  #printable-a4-purchase-order {
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;

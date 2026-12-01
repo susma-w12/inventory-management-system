@@ -2349,6 +2349,9 @@ export interface DistributorPrimaryOrderView {
   orderId: string;
   orderNumber: string;
   orderDate: string;
+  requiredDeliveryDate?: string;
+  destinationWarehouse?: string;
+  remarks?: string;
   skuCount: number;
   totalCases: number;
   orderValueNPR: number;
@@ -2366,8 +2369,11 @@ export interface DistributorPrimaryOrderView {
 export const MOCK_DISTRIBUTOR_PRIMARY_ORDERS: DistributorPrimaryOrderView[] = [
   {
     orderId: "dord-001",
-    orderNumber: "ORD-2026-00108",
+    orderNumber: "PO-2026-00108",
     orderDate: "2026-11-23",
+    requiredDeliveryDate: "2026-11-28",
+    destinationWarehouse: "Teku Main Godown (WH-DWH-01)",
+    remarks: "Deliver to Receiving Bay Gate A before 4:00 PM.",
     skuCount: 3,
     totalCases: 45,
     orderValueNPR: 67500,
@@ -2398,8 +2404,10 @@ export const MOCK_DISTRIBUTOR_PRIMARY_ORDERS: DistributorPrimaryOrderView[] = [
   },
   {
     orderId: "dord-002",
-    orderNumber: "ORD-2026-00095",
+    orderNumber: "PO-2026-00095",
     orderDate: "2026-11-18",
+    requiredDeliveryDate: "2026-11-23",
+    destinationWarehouse: "Teku Main Godown (WH-DWH-01)",
     skuCount: 2,
     totalCases: 30,
     orderValueNPR: 42000,
@@ -2423,8 +2431,10 @@ export const MOCK_DISTRIBUTOR_PRIMARY_ORDERS: DistributorPrimaryOrderView[] = [
   },
   {
     orderId: "dord-003",
-    orderNumber: "ORD-2026-00082",
+    orderNumber: "PO-2026-00082",
     orderDate: "2026-11-14",
+    requiredDeliveryDate: "2026-11-19",
+    destinationWarehouse: "Balaju Overflow Godown (WH-DWH-03)",
     skuCount: 2,
     totalCases: 30,
     orderValueNPR: 22500,
@@ -2449,8 +2459,10 @@ export const MOCK_DISTRIBUTOR_PRIMARY_ORDERS: DistributorPrimaryOrderView[] = [
   },
   {
     orderId: "dord-004",
-    orderNumber: "ORD-2026-00071",
+    orderNumber: "PO-2026-00071",
     orderDate: "2026-11-08",
+    requiredDeliveryDate: "2026-11-13",
+    destinationWarehouse: "Teku Main Godown (WH-DWH-01)",
     skuCount: 3,
     totalCases: 50,
     orderValueNPR: 93000,
@@ -4243,14 +4255,14 @@ export const MOCK_FIELD_RETAILER_ORDERS: FieldRetailerOrder[] = [
         variantName: "Maggi 2-Minute Noodles 70g",
         skuCode: "MAG-70G-01",
         cases: 3,
-        unitPriceNPR: 720,
+        unitPriceNPR: 800,
       },
       {
         variantId: "var-005",
         variantName: "Wai Wai Quick Chicken 75g",
         skuCode: "WAI-CHK-75G",
         cases: 2,
-        unitPriceNPR: 1080,
+        unitPriceNPR: 1200,
       },
     ],
   },
@@ -4272,14 +4284,14 @@ export const MOCK_FIELD_RETAILER_ORDERS: FieldRetailerOrder[] = [
         variantName: "Bru Instant Coffee 50g",
         skuCode: "BRU-COF-50G",
         cases: 3,
-        unitPriceNPR: 5400,
+        unitPriceNPR: 6000,
       },
       {
         variantId: "var-006",
         variantName: "Parle-G Gluco Biscuits 250g",
         skuCode: "PAR-GLU-250",
         cases: 5,
-        unitPriceNPR: 960,
+        unitPriceNPR: 1200,
       },
     ],
   },
@@ -4301,7 +4313,7 @@ export const MOCK_FIELD_RETAILER_ORDERS: FieldRetailerOrder[] = [
         variantName: "Wai Wai Quick Chicken 75g",
         skuCode: "WAI-CHK-75G",
         cases: 4,
-        unitPriceNPR: 1080,
+        unitPriceNPR: 1100,
       },
     ],
   },
@@ -4319,11 +4331,11 @@ export const MOCK_FIELD_RETAILER_ORDERS: FieldRetailerOrder[] = [
     status: "pending_billing",
     items: [
       {
-        variantId: "var-001",
-        variantName: "Maggi 2-Minute Noodles 70g",
-        skuCode: "MAG-70G-01",
+        variantId: "var-006",
+        variantName: "Parle-G Gluco Biscuits 250g",
+        skuCode: "PAR-GLU-250",
         cases: 6,
-        unitPriceNPR: 720,
+        unitPriceNPR: 2000,
       },
     ],
   },

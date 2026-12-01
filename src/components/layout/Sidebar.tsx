@@ -19,6 +19,7 @@ import {
   Package2,
   PackageCheck,
   Store,
+  Users,
   Receipt,
   ClipboardList,
 } from "lucide-react";
@@ -104,6 +105,11 @@ export const DISTRIBUTOR_NAV_ITEMS: NavItemConfig[] = [
     label: "Retailers",
     href: "/distributor/retailers",
     icon: Store,
+  },
+  {
+    label: "Salesmen",
+    href: "/distributor/salesmen",
+    icon: Users,
   },
   {
     label: "Inventory",

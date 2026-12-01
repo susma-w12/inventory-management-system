@@ -9,7 +9,7 @@ import {
   ArrowRight,
   Clock,
   Store,
-  User,
+  Banknote,
   Boxes,
   FileCheck2,
 } from "lucide-react";
@@ -85,10 +85,21 @@ export default function RetailerOrdersPage() {
   const startIndex = (safePage - 1) * pageSize;
   const paginatedOrders = filteredOrders.slice(startIndex, startIndex + pageSize);
 
-  const totalPendingOrders = orders.filter((o) => o.status === "pending_billing").length;
-  const totalPendingCases = orders
-    .filter((o) => o.status === "pending_billing")
-    .reduce((sum, o) => sum + o.volumeCases, 0);
+  const pendingOrders = orders.filter((o) => o.status === "pending_billing");
+  const totalPendingOrders = pendingOrders.length;
+  const totalPendingCases = pendingOrders.reduce(
+    (sum, o) => sum + o.volumeCases,
+    0
+  );
+  const totalPendingValueNPR = pendingOrders.reduce(
+    (sum, o) =>
+      sum +
+      o.items.reduce(
+        (itemSum, item) => itemSum + item.cases * item.unitPriceNPR,
+        0
+      ),
+    0
+  );
 
   return (
     <div className="space-y-5">
@@ -117,47 +128,56 @@ export default function RetailerOrdersPage() {
 
       {/* 2. Compact Bento Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Card 1: Pending Orders */}
-        <div className="flex items-center gap-3 px-4 py-3 bg-white border border-slate-200 rounded-xl shadow-2xs">
-          <div className="w-[38px] h-[38px] rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+        {/* Card 1: Pending Invoices */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white border border-slate-200 rounded-xl shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-amber-50/70 border border-amber-200/70 text-amber-700 flex items-center justify-center shrink-0">
             <Clock className="w-4 h-4" />
           </div>
-          <div>
-            <span className="text-[11.5px] font-medium text-slate-500">
-              Orders Awaiting Billing
-            </span>
-            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">
+              Pending Invoices
+            </div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
               {totalPendingOrders} Orders
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              Awaiting processing
             </div>
           </div>
         </div>
 
-        {/* Card 2: Booked Cases */}
-        <div className="flex items-center gap-3 px-4 py-3 bg-white border border-slate-200 rounded-xl shadow-2xs">
+        {/* Card 2: Queued Volume */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white border border-slate-200 rounded-xl shadow-2xs">
           <div className="w-[38px] h-[38px] rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
             <Boxes className="w-4 h-4" />
           </div>
-          <div>
-            <span className="text-[11.5px] font-medium text-slate-500">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">
               Queued Volume
-            </span>
-            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900">
+            </div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
               {totalPendingCases} Cases
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              To be picked &amp; dispatched
             </div>
           </div>
         </div>
 
-        {/* Card 3: Active Salesmen */}
-        <div className="flex items-center gap-3 px-4 py-3 bg-white border border-slate-200 rounded-xl shadow-2xs">
+        {/* Card 3: Queued Value */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white border border-slate-200 rounded-xl shadow-2xs">
           <div className="w-[38px] h-[38px] rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-            <User className="w-4 h-4" />
+            <Banknote className="w-4 h-4" />
           </div>
-          <div>
-            <span className="text-[11.5px] font-medium text-slate-500">
-              Field Sales Reps
-            </span>
-            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900">
-              3 Salesmen
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">
+              Queued Value
+            </div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              NPR {totalPendingValueNPR.toLocaleString("en-US")}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              Estimated invoice value
             </div>
           </div>
         </div>
@@ -261,7 +281,7 @@ export default function RetailerOrdersPage() {
                   </td>
                   <td className="py-3 px-4 text-center">
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
-                      Pending Billing
+                      Pending Invoice
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right">

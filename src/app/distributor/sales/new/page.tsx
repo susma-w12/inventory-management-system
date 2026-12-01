@@ -551,7 +551,7 @@ function CreateInvoiceInner() {
             <ClipboardList className="w-4 h-4 text-amber-700 shrink-0" />
             <span>{prefilledBanner}</span>
           </div>
-          <Badge variant="Draft">Pending Billing</Badge>
+          <Badge variant="Draft">Pending Invoice</Badge>
         </div>
       )}
 

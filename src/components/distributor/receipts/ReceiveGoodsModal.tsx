@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X, CheckCircle2, AlertTriangle, Truck, Boxes, PackageCheck } from "lucide-react";
 import { DistributorReceipt, DistributorReceiptLine } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -23,32 +23,46 @@ export function ReceiveGoodsModal({
   receipt,
   onConfirmReceipt,
 }: ReceiveGoodsModalProps) {
-  if (!isOpen || !receipt) return null;
-
   // Form states initialized with receipt items
-  const [items, setItems] = useState<DistributorReceiptLine[]>(() =>
-    receipt.Items.map((item) => ({
-      ...item,
-      Received_Cases: item.Received_Cases ?? item.Dispatched_Cases,
-      Exception_Cases: item.Exception_Cases ?? 0,
-      Exception_Reason: item.Exception_Reason ?? null,
-    }))
+  const [items, setItems] = useState<DistributorReceiptLine[]>([]);
+  const [remarks, setRemarks] = useState<string>(
+    "Consignment verified and unloaded at Teku Godown."
   );
-  const [remarks, setRemarks] = useState<string>("Consignment verified and unloaded at Teku Godown.");
   const [error, setError] = useState<string>("");
 
+  useEffect(() => {
+    if (isOpen && receipt) {
+      setItems(
+        receipt.Items.map((item) => ({
+          ...item,
+          Received_Cases: item.Received_Cases ?? item.Dispatched_Cases,
+          Exception_Cases: item.Exception_Cases ?? 0,
+          Exception_Reason: item.Exception_Reason ?? null,
+        }))
+      );
+      setRemarks("Consignment verified and unloaded at Teku Godown.");
+      setError("");
+    }
+  }, [isOpen, receipt]);
+
+  if (!isOpen || !receipt) return null;
+
   const handleReceivedChange = (variantId: string, value: string) => {
-    const val = parseInt(value) || 0;
+    const parsed = parseInt(value, 10);
+    setError("");
     setItems((prev) =>
       prev.map((item) => {
         if (item.Variant_ID === variantId) {
-          const received = Math.max(0, val);
+          const received = Math.max(
+            0,
+            Math.min(item.Dispatched_Cases, Number.isNaN(parsed) ? 0 : parsed)
+          );
           const discrepancy = Math.max(0, item.Dispatched_Cases - received);
           return {
             ...item,
             Received_Cases: received,
             Exception_Cases: discrepancy,
-            Exception_Reason: discrepancy > 0 ? (item.Exception_Reason || "damaged_in_transit") : null,
+            Exception_Reason: discrepancy > 0 ? item.Exception_Reason ?? null : null,
           };
         }
         return item;
@@ -58,8 +72,9 @@ export function ReceiveGoodsModal({
 
   const handleExceptionReasonChange = (
     variantId: string,
-    reason: "damaged_in_transit" | "short_delivery" | "packaging_leakage" | null
+    reason: DistributorReceiptLine["Exception_Reason"]
   ) => {
+    setError("");
     setItems((prev) =>
       prev.map((item) =>
         item.Variant_ID === variantId ? { ...item, Exception_Reason: reason } : item
@@ -68,6 +83,7 @@ export function ReceiveGoodsModal({
   };
 
   const handleAcceptAll = () => {
+    setError("");
     setItems((prev) =>
       prev.map((item) => ({
         ...item,
@@ -81,11 +97,18 @@ export function ReceiveGoodsModal({
   const totalDispatched = items.reduce((sum, i) => sum + i.Dispatched_Cases, 0);
   const totalReceived = items.reduce((sum, i) => sum + (i.Received_Cases ?? 0), 0);
   const totalExceptions = items.reduce((sum, i) => sum + (i.Exception_Cases ?? 0), 0);
+  const hasUnexplainedShortage = items.some(
+    (item) => (item.Exception_Cases ?? 0) > 0 && !item.Exception_Reason
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (totalReceived <= 0 && totalExceptions <= 0) {
       setError("Please acknowledge received quantities.");
+      return;
+    }
+    if (hasUnexplainedShortage) {
+      setError("Please select an exception reason for all rows with damage or shortage.");
       return;
     }
     onConfirmReceipt(receipt.Receipt_ID, items, remarks);
@@ -190,24 +213,34 @@ export function ReceiveGoodsModal({
                         className="w-16 h-7 text-center font-bold bg-white border border-slate-300 rounded focus:ring-1 focus:ring-slate-900 text-xs text-slate-900"
                       />
                     </td>
-                    <td className="py-2.5 px-3 text-center font-semibold text-rose-600">
+                    <td
+                      className={`py-2.5 px-3 text-center tabular-nums ${
+                        (item.Exception_Cases ?? 0) > 0
+                          ? "font-bold text-rose-600"
+                          : "font-medium text-slate-400"
+                      }`}
+                    >
                       {item.Exception_Cases ?? 0}
                     </td>
                     <td className="py-2.5 px-3">
                       {(item.Exception_Cases ?? 0) > 0 ? (
                         <select
-                          value={item.Exception_Reason || "damaged_in_transit"}
+                          required
+                          value={item.Exception_Reason || ""}
                           onChange={(e) =>
                             handleExceptionReasonChange(
                               item.Variant_ID,
-                              e.target.value as any
+                              (e.target.value || null) as DistributorReceiptLine["Exception_Reason"]
                             )
                           }
-                          className="h-7 text-[11px] bg-white border border-rose-300 text-rose-700 rounded px-1.5 focus:ring-1 focus:ring-rose-500"
+                          className="h-7 w-full text-[11px] bg-white border border-rose-300 text-rose-700 rounded px-1.5 focus:ring-1 focus:ring-rose-500"
                         >
+                          <option value="" disabled>
+                            Select reason...
+                          </option>
                           <option value="damaged_in_transit">Damaged in Transit</option>
-                          <option value="short_delivery">Short Delivery</option>
-                          <option value="packaging_leakage">Packaging Leakage</option>
+                          <option value="short_delivered">Short Delivered</option>
+                          <option value="wrong_item">Wrong Item</option>
                         </select>
                       ) : (
                         <span className="text-[11px] text-slate-400">&mdash;</span>
@@ -272,7 +305,8 @@ export function ReceiveGoodsModal({
             <Button
               type="submit"
               size="sm"
-              className="bg-slate-900 hover:bg-slate-800 text-white"
+              disabled={hasUnexplainedShortage}
+              className="bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Confirm &amp; Record GRN
             </Button>

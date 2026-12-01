@@ -10,13 +10,16 @@ import {
   FileText,
   Clock,
   Check,
+  Printer,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Sheet } from "@/components/ui/Sheet";
 import { MOCK_DISTRIBUTOR_RECEIPTS } from "@/lib/mockData";
 import { DistributorReceipt, DistributorReceiptLine } from "@/types";
 import { ReceiveGoodsModal } from "@/components/distributor/receipts/ReceiveGoodsModal";
+import { A4GoodsReceiptNote } from "@/components/distributor/receipts/A4GoodsReceiptNote";
 
 export default function DistributorReceiptsPage() {
   const [receipts, setReceipts] = useState<DistributorReceipt[]>(MOCK_DISTRIBUTOR_RECEIPTS);
@@ -24,6 +27,7 @@ export default function DistributorReceiptsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedReceipt, setSelectedReceipt] = useState<DistributorReceipt | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingGrnReceipt, setViewingGrnReceipt] = useState<DistributorReceipt | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Tab counts
@@ -34,6 +38,24 @@ export default function DistributorReceiptsPage() {
       completed: receipts.filter((r) => r.Status === "completed").length,
       exception: receipts.filter((r) => r.Status === "exception").length,
     };
+  }, [receipts]);
+
+  const receivedVolume = useMemo(() => {
+    return receipts
+      .filter((r) => r.Status !== "in_transit")
+      .reduce((sum, r) => {
+        if (r.Items && r.Items.length > 0) {
+          return (
+            sum +
+            r.Items.reduce(
+              (itemSum, item) =>
+                itemSum + (item.Received_Cases ?? item.Dispatched_Cases),
+              0
+            )
+          );
+        }
+        return sum + r.Total_Cases;
+      }, 0);
   }, [receipts]);
 
   // Filtered rows
@@ -94,6 +116,7 @@ export default function DistributorReceiptsPage() {
 
   return (
     <div className="space-y-6">
+      <div className={viewingGrnReceipt ? "space-y-6 print:hidden" : "space-y-6"}>
       {/* Toast Feedback */}
       {toastMessage && (
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-xs flex items-center justify-between shadow-xs animate-in fade-in slide-in-from-top-2">
@@ -119,6 +142,63 @@ export default function DistributorReceiptsPage() {
           <p className="text-xs text-slate-500 mt-1">
             Receive and verify incoming consignments dispatched from Company Central &amp; Regional Depots.
           </p>
+        </div>
+      </div>
+
+      {/* 3 Compact Bento KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Card 1: In-Transit Deliveries */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+            <Truck className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">
+              In-Transit Deliveries
+            </div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              {tabCounts.in_transit} {tabCounts.in_transit === 1 ? "Truck" : "Trucks"}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              Awaiting receipt
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Exceptions Logged */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-rose-50/70 border border-rose-200/70 text-rose-600 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">
+              Exceptions Logged
+            </div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              {tabCounts.exception} {tabCounts.exception === 1 ? "GRN" : "GRNs"}
+            </div>
+            <div className="text-[11px] text-rose-600 font-medium mt-0.5">
+              Shortage or damage
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: Received Volume */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+            <PackageCheck className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">
+              Received Volume
+            </div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              {receivedVolume} Cases
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              This month
+            </div>
+          </div>
         </div>
       </div>
 
@@ -181,8 +261,8 @@ export default function DistributorReceiptsPage() {
       </div>
 
       {/* Receipts Table (Exactly 7 Columns) */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden w-full min-w-0">
+        <div className="overflow-x-auto w-full">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-semibold text-slate-600">
@@ -296,7 +376,7 @@ export default function DistributorReceiptsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => handleOpenGRN(receipt)}
+                          onClick={() => setViewingGrnReceipt(receipt)}
                           className="text-xs text-slate-600 hover:text-slate-900 h-8"
                         >
                           View GRN
@@ -311,13 +391,44 @@ export default function DistributorReceiptsPage() {
         </div>
       </div>
 
-      {/* Goods Receipt Note Modal */}
+      </div>
+
+      {/* Goods Receipt Note Modal (for In-Transit Receiving) */}
       <ReceiveGoodsModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         receipt={selectedReceipt}
         onConfirmReceipt={handleConfirmGRN}
       />
+
+      {/* Print-Ready A4 GRN Slide-out Drawer */}
+      <Sheet
+        isOpen={Boolean(viewingGrnReceipt)}
+        onClose={() => setViewingGrnReceipt(null)}
+        width="4xl"
+        title="Goods Receipt Note"
+        description={
+          viewingGrnReceipt
+            ? `Formal physical receipt for consignment ${viewingGrnReceipt.Reference_No}`
+            : undefined
+        }
+        action={
+          <Button
+            size="sm"
+            onClick={() => window.print()}
+            className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 gap-1.5"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Print GRN
+          </Button>
+        }
+      >
+        {viewingGrnReceipt && (
+          <div className="bg-slate-100/80 p-4 sm:p-6 rounded-xl border border-slate-200 overflow-x-auto print:bg-transparent print:border-none print:p-0 print:overflow-visible">
+            <A4GoodsReceiptNote receipt={viewingGrnReceipt} />
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }

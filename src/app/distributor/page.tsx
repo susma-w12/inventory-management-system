@@ -3,15 +3,14 @@
 import React from "react";
 import Link from "next/link";
 import {
-  PackageCheck,
-  ShoppingCart,
-  Boxes,
   Receipt,
-  ArrowRight,
+  ClipboardList,
+  Boxes,
   Truck,
-  AlertTriangle,
+  ShoppingCart,
   Store,
-  ChevronRight,
+  ArrowUpRight,
+  Plus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,320 +19,333 @@ import {
   MOCK_SECONDARY_INVOICES,
   MOCK_DISTRIBUTOR_PRIMARY_ORDERS,
   MOCK_DISTRIBUTOR_GODOWN_STOCK,
+  MOCK_FIELD_RETAILER_ORDERS,
+  MOCK_RETAILERS,
 } from "@/lib/mockData";
+import { formatNPR } from "@/lib/utils";
+import { SecondarySalesChart } from "@/components/distributor/dashboard/SecondarySalesChart";
+import { GodownStockBreakdown } from "@/components/distributor/dashboard/GodownStockBreakdown";
+import { OperationsQueueCard } from "@/components/distributor/dashboard/OperationsQueueCard";
+import { InventoryAlertsCard } from "@/components/distributor/dashboard/InventoryAlertsCard";
 
 export default function DistributorDashboardPage() {
-  const pendingReceipts = MOCK_DISTRIBUTOR_RECEIPTS.filter(
-    (r) => r.Status === "in_transit"
+  // 1. Secondary Sales KPI (from MOCK_SECONDARY_INVOICES)
+  const totalInvoicedNPR = MOCK_SECONDARY_INVOICES.reduce(
+    (sum, inv) => sum + inv.Total_Amount_NPR,
+    0
   );
-  const activeOrders = MOCK_DISTRIBUTOR_PRIMARY_ORDERS.filter(
-    (o) => o.status === "submitted" || o.status === "dispatched"
+  const totalInvoicedCases = MOCK_SECONDARY_INVOICES.reduce(
+    (sum, inv) => sum + inv.Total_Cases,
+    0
   );
-  const lowStockItems = MOCK_DISTRIBUTOR_GODOWN_STOCK.filter(
-    (s) => s.status === "low_stock" || s.status === "out_of_stock"
+
+  // 2. Pending Sales Orders KPI (from MOCK_FIELD_RETAILER_ORDERS)
+  const pendingSalesOrders = MOCK_FIELD_RETAILER_ORDERS.filter(
+    (o) => o.status === "pending_billing"
   );
-  const totalGodownCases = MOCK_DISTRIBUTOR_GODOWN_STOCK.reduce(
+  const pendingSalesCases = pendingSalesOrders.reduce(
+    (sum, o) => sum + o.volumeCases,
+    0
+  );
+  const pendingSalesValue = pendingSalesOrders.reduce(
+    (sum, o) =>
+      sum + o.items.reduce((s, item) => s + item.cases * item.unitPriceNPR, 0),
+    0
+  );
+
+  // 3. Godown Stock KPI (from MOCK_DISTRIBUTOR_GODOWN_STOCK)
+  const totalStockValue = MOCK_DISTRIBUTOR_GODOWN_STOCK.reduce(
+    (sum, item) => sum + item.cases * (item.ratePerCase ?? 0),
+    0
+  );
+  const totalStockCases = MOCK_DISTRIBUTOR_GODOWN_STOCK.reduce(
     (sum, item) => sum + item.cases,
     0
   );
+  const actionRequiredSkus = MOCK_DISTRIBUTOR_GODOWN_STOCK.filter(
+    (s) => s.status === "low_stock" || s.status === "out_of_stock"
+  ).length;
+
+  // 4. Inbound Deliveries KPI (from MOCK_DISTRIBUTOR_RECEIPTS)
+  const inTransitReceipts = MOCK_DISTRIBUTOR_RECEIPTS.filter(
+    (r) => r.Status === "in_transit"
+  );
+  const inTransitCases = inTransitReceipts.reduce(
+    (sum, r) => sum + r.Total_Cases,
+    0
+  );
+  const exceptionReceipts = MOCK_DISTRIBUTOR_RECEIPTS.filter(
+    (r) => r.Status === "exception"
+  ).length;
+
+  // Top Retailers sorted by Total_Orders
+  const topRetailers = [...MOCK_RETAILERS]
+    .sort((a, b) => (b.Total_Orders ?? 0) - (a.Total_Orders ?? 0))
+    .slice(0, 5);
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Distributor Operations
+            Distributor Dashboard
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Kathmandu Suppliers (DIS-KTM-01) &bull; Teku Godown Facility (WH-DWH-01)
+            Kathmandu Suppliers Pvt. Ltd. (DIS-KTM-01) &bull; Teku Main Godown &amp; Balaju Overflow Godown
           </p>
         </div>
 
-        {/* Quick Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        {/* Quick Actions */}
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/distributor/orders">
-            <Button size="sm" className="bg-slate-900 hover:bg-slate-800 text-white shadow-xs text-xs">
+            <Button
+              size="sm"
+              className="bg-slate-900 hover:bg-slate-800 text-white shadow-2xs text-xs h-8"
+            >
               <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
-              Place Order to Company
+              Create Purchase Order
+            </Button>
+          </Link>
+          <Link href="/distributor/retailer-orders">
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-8"
+            >
+              <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
+              Sales Orders
             </Button>
           </Link>
           <Link href="/distributor/sales">
-            <Button size="sm" variant="outline" className="border-slate-200 text-xs">
-              <Receipt className="w-3.5 h-3.5 mr-1.5" />
-              New Retailer Sale
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-8"
+            >
+              <Plus className="w-3.5 h-3.5 mr-1.5" />
+              New Invoice
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* Operational KPI Metric Cards */}
+      {/* Top 4 Compact Bento KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1: Today's Secondary Sales */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Today's Secondary Sales
-            </span>
-            <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100">
-              <Receipt className="w-4 h-4" />
-            </div>
+        {/* Card 1: Secondary Sales */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+            <Receipt className="w-4 h-4" />
           </div>
-          <div className="text-2xl font-bold text-slate-900">36 Cases</div>
-          <div className="text-xs text-slate-500 mt-1">
-            NPR 86,400 across 4 retailer dispatches
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">Secondary Sales</div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              {formatNPR(totalInvoicedNPR)}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+              {MOCK_SECONDARY_INVOICES.length} Invoices &bull; {totalInvoicedCases} Cases
+            </div>
           </div>
         </div>
 
-        {/* Metric 2: Teku Godown Stock */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Teku Godown Stock
-            </span>
-            <div className="p-2 rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
-              <Boxes className="w-4 h-4" />
+        {/* Card 2: Pending Sales Orders */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+            <ClipboardList className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">Pending Sales Orders</div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              {pendingSalesOrders.length} Orders
             </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {totalGodownCases} Cases
-          </div>
-          <div className="text-xs text-slate-500 mt-1">
-            4 of 5 catalog SKUs available on-hand
+            <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+              {pendingSalesCases} Cases &bull; Est. {formatNPR(pendingSalesValue)}
+            </div>
           </div>
         </div>
 
-        {/* Metric 3: Inbound Consignments (Awaiting GRN) */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Inbound Consignments
-            </span>
-            <div className="p-2 rounded-lg bg-amber-50 text-amber-600 border border-amber-100">
-              <PackageCheck className="w-4 h-4" />
+        {/* Card 3: Godown Stock Value */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+            <Boxes className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">Inventory Value</div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              {formatNPR(totalStockValue)}
             </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {pendingReceipts.length} Consignment
-          </div>
-          <div className="text-xs text-slate-500 mt-1">
-            30 Cases In-Transit from Birgunj Hub
+            <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+              {totalStockCases} Cases &bull; {actionRequiredSkus} SKUs need reorder
+            </div>
           </div>
         </div>
 
-        {/* Metric 4: Active Primary Orders */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Primary Orders
-            </span>
-            <div className="p-2 rounded-lg bg-purple-50 text-purple-600 border border-purple-100">
-              <ShoppingCart className="w-4 h-4" />
+        {/* Card 4: Inbound Deliveries */}
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+            <Truck className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-slate-500">Inbound Deliveries</div>
+            <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
+              {inTransitReceipts.length} In-Transit
             </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-900">
-            {activeOrders.length} Active
-          </div>
-          <div className="text-xs text-slate-500 mt-1">
-            1 Pending Approval &bull; 1 In-Transit
+            <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+              {inTransitCases} Cases arriving &bull; {exceptionReceipts} GRN exceptions
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Main Grid: Inbound Consignments & Low Stock Warnings */}
+      {/* Charts & Analytics Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7">
+          <SecondarySalesChart />
+        </div>
+        <div className="lg:col-span-5">
+          <GodownStockBreakdown stock={MOCK_DISTRIBUTOR_GODOWN_STOCK} />
+        </div>
+      </div>
+
+      {/* Operational Queue & Alerts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Inbound Consignments (Awaiting GRN) */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="lg:col-span-2">
+          <OperationsQueueCard
+            salesOrders={MOCK_FIELD_RETAILER_ORDERS}
+            receipts={MOCK_DISTRIBUTOR_RECEIPTS}
+            purchaseOrders={MOCK_DISTRIBUTOR_PRIMARY_ORDERS}
+          />
+        </div>
+        <div className="lg:col-span-1">
+          <InventoryAlertsCard stock={MOCK_DISTRIBUTOR_GODOWN_STOCK} />
+        </div>
+      </div>
+
+      {/* Bottom Row: Recent Secondary Invoices & Top Retailers */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Recent Invoices */}
+        <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                <Receipt className="w-4 h-4" />
+              </div>
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Inbound Dispatches Awaiting GRN
+                  Recent Invoices
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Incoming consignments dispatched from Company Central &amp; Regional Depots
+                  Latest secondary sales billed to retailers
                 </p>
               </div>
-              <Link href="/distributor/receipts">
-                <Button variant="ghost" size="sm" className="text-xs text-slate-600 hover:text-slate-900">
-                  View All Receipts <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                </Button>
-              </Link>
             </div>
-
-            <div className="divide-y divide-slate-100">
-              {pendingReceipts.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">
-                  No pending consignments in transit.
-                </div>
-              ) : (
-                pendingReceipts.map((receipt) => (
-                  <div
-                    key={receipt.Receipt_ID}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/50 transition-colors"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs text-slate-900 font-mono">
-                          {receipt.Reference_No}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className="bg-amber-50 text-amber-700 border-amber-200 text-[10px]"
-                        >
-                          In-Transit
-                        </Badge>
-                      </div>
-                      <div className="text-xs text-slate-600">
-                        From: <span className="font-medium text-slate-800">{receipt.From_Location_Name}</span> ({receipt.From_City})
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Dispatched on {receipt.Dispatched_Date} &bull; Vehicle: {receipt.Vehicle_No} ({receipt.Driver_Name})
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="text-right sm:pr-2">
-                        <div className="font-semibold text-xs text-slate-900">
-                          {receipt.Total_Cases} Cases
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {receipt.SKU_Count} SKUs
-                        </div>
-                      </div>
-                      <Link href="/distributor/receipts">
-                        <Button size="sm" className="bg-slate-900 hover:bg-slate-800 text-white text-xs">
-                          Receive Goods
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+            <Link
+              href="/distributor/sales"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1"
+            >
+              View All <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
-          {/* Recent Secondary Sales Invoices */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Recent Secondary Sales Invoices
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Sales orders delivered and invoiced to retail outlets across Kathmandu
-                </p>
-              </div>
-              <Link href="/distributor/sales">
-                <Button variant="ghost" size="sm" className="text-xs text-slate-600 hover:text-slate-900">
-                  View All Sales <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                </Button>
-              </Link>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-medium text-slate-500">
-                    <th className="py-2.5 px-4 font-semibold">Invoice No</th>
-                    <th className="py-2.5 px-4 font-semibold">Retailer Outlet</th>
-                    <th className="py-2.5 px-4 font-semibold">Volume</th>
-                    <th className="py-2.5 px-4 font-semibold">Total Amount</th>
-                    <th className="py-2.5 px-4 font-semibold">Status</th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th className="py-2.5 px-4">Invoice</th>
+                  <th className="py-2.5 px-4">Retailer</th>
+                  <th className="py-2.5 px-4 text-right">Cases</th>
+                  <th className="py-2.5 px-4 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {MOCK_SECONDARY_INVOICES.slice(0, 5).map((inv) => (
+                  <tr key={inv.Invoice_ID} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-4 font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      <div>{inv.Invoice_No}</div>
+                      <div className="text-[11px] font-normal text-slate-400">
+                        {inv.Invoice_Date}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-slate-800">{inv.Retailer_Name}</div>
+                      <div className="text-[11px] text-slate-400">{inv.Beat}</div>
+                    </td>
+                    <td className="py-3 px-4 text-right tabular-nums text-slate-700">
+                      {inv.Total_Cases}
+                    </td>
+                    <td className="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      {formatNPR(inv.Total_Amount_NPR)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {MOCK_SECONDARY_INVOICES.slice(0, 3).map((inv) => (
-                    <tr key={inv.Invoice_ID} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="py-3 px-4 font-mono font-medium text-slate-900">
-                        {inv.Invoice_No}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900">{inv.Retailer_Name}</div>
-                        <div className="text-[11px] text-slate-400">{inv.Beat}</div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900">{inv.Total_Cases} Cases</div>
-                        <div className="text-[11px] text-slate-400">{inv.SKU_Count} SKUs</div>
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-slate-900">
-                        NPR {inv.Total_Amount_NPR.toLocaleString()}
-                      </td>
-                      <td className="py-3 px-4">
-                        <Badge
-                          variant="outline"
-                          className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]"
-                        >
-                          Invoiced
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 
-        {/* Right 1 Col: Godown Stock Health & Low Stock Alerts */}
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl shadow-xs p-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Godown Stock Health
-              </h2>
-              <Link href="/distributor/inventory">
-                <span className="text-[11px] font-medium text-blue-600 hover:underline">
-                  Full Ledger &rarr;
-                </span>
-              </Link>
+        {/* Top Retailers */}
+        <div className="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                <Store className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Top Active Retailers
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Highest order frequency across Kathmandu beats
+                </p>
+              </div>
             </div>
+            <Link
+              href="/distributor/retailers"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1"
+            >
+              Directory <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
 
-            <div className="divide-y divide-slate-100 mt-1">
-              {MOCK_DISTRIBUTOR_GODOWN_STOCK.map((item) => (
-                <div key={item.variantId} className="py-3 flex items-center justify-between">
-                  <div className="min-w-0 pr-2">
-                    <div className="font-medium text-xs text-slate-900 truncate">
-                      {item.variantName}
-                    </div>
-                    <div className="text-[11px] text-slate-400 font-mono">
-                      {item.skuCode} &bull; Batch {item.batchCode}
-                    </div>
+          <div className="divide-y divide-slate-100">
+            {topRetailers.map((ret) => (
+              <div
+                key={ret.Retailer_ID}
+                className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-900 truncate">
+                      {ret.Name}
+                    </span>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      {ret.Code}
+                    </span>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-bold text-xs text-slate-900">
-                      {item.cases} Cases
-                    </div>
-                    {item.status === "healthy" && (
-                      <span className="text-[10px] text-emerald-600 font-medium">Available</span>
-                    )}
-                    {item.status === "low_stock" && (
-                      <span className="text-[10px] text-amber-600 font-medium">Low Stock</span>
-                    )}
-                    {item.status === "out_of_stock" && (
-                      <span className="text-[10px] text-rose-600 font-medium">Out of Stock</span>
-                    )}
+                  <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    {ret.Beat} &bull; {ret.Proprietor}
                   </div>
                 </div>
-              ))}
-            </div>
 
-            {lowStockItems.length > 0 && (
-              <div className="mt-4 pt-3 border-t border-slate-100">
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs flex items-start gap-2 text-amber-800">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-                  <div>
-                    <span className="font-semibold">{lowStockItems.length} SKUs require replenishment.</span>
-                    <p className="text-[11px] text-amber-700 mt-0.5">
-                      Place a primary purchase order to the Central Hub to avoid retail delivery stockouts.
-                    </p>
-                    <Link href="/distributor/orders" className="inline-block mt-2 font-semibold text-amber-900 hover:underline">
-                      Reorder from Principal &rarr;
-                    </Link>
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="text-right">
+                    <div className="text-xs font-semibold text-slate-900 tabular-nums">
+                      {ret.Total_Orders} Orders
+                    </div>
                   </div>
+                  <Badge
+                    variant="outline"
+                    className={
+                      ret.Status === "active"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-medium"
+                        : "bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-medium"
+                    }
+                  >
+                    {ret.Status === "active" ? "Active" : "Inactive"}
+                  </Badge>
                 </div>
               </div>
-            )}
+            ))}
           </div>
         </div>
       </div>

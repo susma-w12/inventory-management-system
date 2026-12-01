@@ -14,6 +14,11 @@ interface RouteComboboxProps {
   selectedRoute: string;
   onSelectRoute: (route: string) => void;
   totalCount: number;
+  placeholder?: string;
+  selectedPrefix?: string;
+  allLabel?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
 }
 
 export function RouteCombobox({
@@ -21,6 +26,11 @@ export function RouteCombobox({
   selectedRoute,
   onSelectRoute,
   totalCount,
+  placeholder = "Filter by Route",
+  selectedPrefix = "Route:",
+  allLabel = "All Routes",
+  searchPlaceholder = "Type beat / route name...",
+  emptyText = "No matching route found.",
 }: RouteComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -77,7 +87,7 @@ export function RouteCombobox({
         type="button"
         role="combobox"
         aria-expanded={open}
-        aria-label="Filter by Route"
+        aria-label={placeholder}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
           "flex h-9 w-full items-center justify-between rounded-lg border bg-white px-3 py-1.5 text-xs shadow-2xs transition-colors focus:outline-none focus:ring-1 focus:ring-slate-900",
@@ -88,11 +98,11 @@ export function RouteCombobox({
           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           {isFiltered ? (
             <span className="truncate text-slate-900 font-medium">
-              <span className="text-slate-400 font-normal mr-1">Route:</span>
+              <span className="text-slate-400 font-normal mr-1">{selectedPrefix}</span>
               {selectedRoute}
             </span>
           ) : (
-            <span className="text-slate-600 font-medium">Filter by Route</span>
+            <span className="text-slate-600 font-medium">{placeholder}</span>
           )}
         </span>
 
@@ -133,7 +143,7 @@ export function RouteCombobox({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Type beat / route name..."
+                placeholder={searchPlaceholder}
                 className="w-full h-8 pl-8 pr-2.5 text-xs bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-900"
               />
             </div>
@@ -141,8 +151,8 @@ export function RouteCombobox({
 
           {/* Options List */}
           <div className="max-h-64 overflow-y-auto py-1 divide-y divide-slate-50">
-            {/* All Routes option (always visible unless query doesn't match 'all routes') */}
-            {(!query.trim() || "all routes".includes(query.toLowerCase())) && (
+            {/* All option (always visible unless query doesn't match allLabel) */}
+            {(!query.trim() || allLabel.toLowerCase().includes(query.toLowerCase())) && (
               <button
                 type="button"
                 onClick={() => {
@@ -161,7 +171,7 @@ export function RouteCombobox({
                       selectedRoute === "all" ? "text-slate-900 opacity-100" : "opacity-0"
                     )}
                   />
-                  <span className="truncate">All Routes</span>
+                  <span className="truncate">{allLabel}</span>
                 </span>
                 <span className="text-[11px] text-slate-400 font-mono shrink-0">
                   {totalCount}
@@ -171,7 +181,7 @@ export function RouteCombobox({
 
             {filteredRoutes.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
-                No matching route found.
+                {emptyText}
               </div>
             ) : (
               filteredRoutes.map((route) => {

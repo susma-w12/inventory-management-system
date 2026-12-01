@@ -257,9 +257,11 @@ export function MobileAppShell({ children }: { children: React.ReactNode }) {
                   <div className="my-1 border-t border-[#E2E5EF]" />
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       setShowProfileMenu(false);
-                      router.push("/");
+                      await fetch("/api/auth/logout", { method: "POST" });
+                      router.push("/login");
+                      router.refresh();
                     }}
                     className="w-full text-left px-3.5 py-2 hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium transition-colors cursor-pointer"
                   >

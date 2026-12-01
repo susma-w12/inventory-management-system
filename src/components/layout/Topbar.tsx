@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuthUser } from "@/components/auth/AuthUserContext";
+import { ROLE_LABELS } from "@/lib/auth/roles";
 import {
   Search,
   Bell,
@@ -25,8 +27,40 @@ import { useSidebar } from "./SidebarContext";
 
 export function Topbar() {
   const pathname = usePathname() || "";
+  const router = useRouter();
+  const authUser = useAuthUser();
   const isDistributor = pathname.startsWith("/distributor");
   const { toggleMobile } = useSidebar();
+
+  const displayName = authUser
+    ? `${authUser.firstName} ${authUser.lastName}`.trim()
+    : isDistributor
+    ? "Ramesh Maharjan"
+    : "Susma Syangdan";
+  const displayEmail = authUser
+    ? authUser.email
+    : isDistributor
+    ? "ramesh@kathmandusuppliers.com.np"
+    : "susma.syangdan@himalayanfmcg.com.np";
+  const displayRole = authUser
+    ? authUser.organization?.name || ROLE_LABELS[authUser.role]
+    : isDistributor
+    ? "Kathmandu Suppliers"
+    : "Principal Admin";
+  const displayInitials = displayName
+    .split(" ")
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const handleSignOut = async () => {
+    setShowProfileMenu(false);
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  };
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -268,7 +302,7 @@ export function Topbar() {
             {/* Avatar with Status Dot */}
             <div className="relative shrink-0">
               <div className="w-8 h-8 rounded-lg bg-[#162B4C] text-[#FCFBFD] flex items-center justify-center font-semibold text-xs shadow-2xs border border-[#E2E5EF]">
-                {isDistributor ? "RM" : "SS"}
+                {displayInitials}
               </div>
               <span
                 title="Online"
@@ -278,10 +312,10 @@ export function Topbar() {
 
             <div className="hidden sm:flex flex-col text-left min-w-0">
               <span className="text-xs font-semibold text-[#162B4C] leading-tight truncate">
-                {isDistributor ? "Ramesh Maharjan" : "Susma Syangdan"}
+                {displayName}
               </span>
               <span className="text-[10px] text-[#64748B] font-medium leading-none mt-0.5">
-                {isDistributor ? "Kathmandu Suppliers" : "Principal Admin"}
+                {displayRole}
               </span>
             </div>
 
@@ -292,16 +326,16 @@ export function Topbar() {
             <div className="absolute right-0 mt-2 w-64 bg-[#FCFBFD] border border-[#E2E5EF] rounded-xl shadow-xl py-1.5 z-50 text-xs text-[#162B4C] animate-in fade-in slide-in-from-top-2">
               <div className="px-3.5 py-2.5 border-b border-[#E2E5EF] bg-[#F0F1F9]/50">
                 <p className="font-semibold text-[#162B4C]">
-                  {isDistributor ? "Ramesh Maharjan" : "Susma Syangdan"}
+                  {displayName}
                 </p>
                 <p className="text-[11px] text-[#64748B] truncate mt-0.5">
-                  {isDistributor
-                    ? "ramesh@kathmandusuppliers.com.np"
-                    : "susma.syangdan@himalayanfmcg.com.np"}
+                  {displayEmail}
                 </p>
                 <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#45C70A] font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#45C70A]" />
-                  {isDistributor
+                  {authUser
+                    ? `Active Session • ${ROLE_LABELS[authUser.role]}`
+                    : isDistributor
                     ? "Active Session • Teku Godown (WH-DWH-01)"
                     : "Active Session • Principal Admin"}
                 </div>
@@ -352,10 +386,7 @@ export function Topbar() {
               <div className="border-t border-[#E2E5EF] pt-1 mt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    alert("Signing out of Himalayan FMCG Business Admin session.");
-                    setShowProfileMenu(false);
-                  }}
+                  onClick={handleSignOut}
                   className="w-full text-left px-3.5 py-2 text-[#F42902] hover:bg-[#FEECE8] font-semibold flex items-center gap-2.5 transition-colors"
                 >
                   <LogOut className="w-3.5 h-3.5 text-[#F42902]" />

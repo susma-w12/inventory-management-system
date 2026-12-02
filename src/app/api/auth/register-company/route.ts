@@ -14,6 +14,16 @@ import {
   validatePasswordStrength,
   type UploadedDocumentMeta,
 } from "@/lib/validations/auth";
+import {
+  clearDraftCookie,
+  isStoragePathOwnedByDraft,
+  readDraftFromRequest,
+} from "@/lib/security/upload-draft";
+import {
+  getApplicationsBucket,
+  isStoragePathReferencedByApplication,
+  verifyStorageObjectExists,
+} from "@/lib/security/application-storage";
 
 export async function POST(request: Request) {
   try {
@@ -146,6 +156,78 @@ export async function POST(request: Request) {
       );
     }
 
+    const draft = readDraftFromRequest(request);
+    if (!draft) {
+      return NextResponse.json(
+        {
+          error:
+            "Your document upload session is missing or expired. Please re-upload your documents and try again.",
+        },
+        { status: 401 }
+      );
+    }
+
+    const expectedBucket = getApplicationsBucket();
+    const seenStoragePaths = new Set<string>();
+    for (const doc of documents) {
+      const normalizedPath = doc.storagePath.trim();
+      if (seenStoragePaths.has(normalizedPath)) {
+        return NextResponse.json(
+          { error: "Duplicate document references are not allowed." },
+          { status: 400 }
+        );
+      }
+      seenStoragePaths.add(normalizedPath);
+
+      if (doc.bucket && doc.bucket !== expectedBucket) {
+        return NextResponse.json(
+          { error: "Invalid document storage bucket." },
+          { status: 400 }
+        );
+      }
+
+      if (!isStoragePathOwnedByDraft(normalizedPath, draft.draftId)) {
+        return NextResponse.json(
+          {
+            error:
+              "One or more uploaded documents do not belong to your current registration session.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    const verificationResults = await Promise.all(
+      documents.map(async (doc) => {
+        const storagePath = doc.storagePath.trim();
+        const [alreadyReferenced, storageCheck] = await Promise.all([
+          isStoragePathReferencedByApplication(storagePath),
+          verifyStorageObjectExists(expectedBucket, storagePath),
+        ]);
+        return { storagePath, alreadyReferenced, storageCheck };
+      })
+    );
+
+    if (verificationResults.some((item) => item.alreadyReferenced)) {
+      return NextResponse.json(
+        {
+          error:
+            "One or more uploaded documents are already attached to another application.",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (verificationResults.some((item) => !item.storageCheck.exists)) {
+      return NextResponse.json(
+        {
+          error:
+            "One or more uploaded documents could not be verified in storage. Please re-upload them.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Check existing Prisma records to prevent duplicates
     const [existingUser, existingOrgByPan, existingPendingApp] =
       await Promise.all([
@@ -260,8 +342,8 @@ export async function POST(request: Request) {
               fileName: d.fileName,
               mimeType: d.mimeType,
               sizeBytes: d.sizeBytes,
-              bucket: d.bucket,
-              storagePath: d.storagePath,
+              bucket: expectedBucket,
+              storagePath: d.storagePath.trim(),
               uploadedAt: d.uploadedAt,
             })),
           },
@@ -293,7 +375,7 @@ export async function POST(request: Request) {
       }),
     ]);
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         success: true,
         applicationId: application.id,
@@ -301,6 +383,8 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
+    clearDraftCookie(response);
+    return response;
   } catch (err) {
     console.error("[RegisterCompany] Error:", err);
     return NextResponse.json(

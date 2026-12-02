@@ -350,6 +350,18 @@ export default function RegisterCompanyPage() {
     }
   }
 
+  async function deleteUploadedFile(storagePath: string): Promise<void> {
+    try {
+      await fetch("/api/applications/upload", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storagePath }),
+      });
+    } catch {
+      // Best-effort cleanup; orphaned draft files are also cleaned up by cron.
+    }
+  }
+
   async function handleReplaceFile(
     docType: DocType,
     storagePath: string,
@@ -382,6 +394,8 @@ export default function RegisterCompanyPage() {
           [docType]: updated,
         };
       });
+
+      void deleteUploadedFile(storagePath);
     } catch (err) {
       setError(
         err instanceof Error
@@ -415,6 +429,8 @@ export default function RegisterCompanyPage() {
       }
       return next;
     });
+
+    void deleteUploadedFile(storagePath);
   }
 
   async function handleSubmit() {

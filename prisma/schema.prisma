@@ -26,21 +26,8 @@ enum OrganizationStatus {
   INACTIVE
 }
 
-enum DistributorMode {
-  COMPANY_SPONSORED
-  INDEPENDENT
-}
-
-enum SponsorshipStatus {
-  ACTIVE
-  UPGRADED
-  TERMINATED
-}
-
 enum ApplicationType {
   COMPANY_REGISTRATION
-  INDEPENDENT_DISTRIBUTOR
-  DISTRIBUTOR_UPGRADE
 }
 
 enum ApplicationStatus {
@@ -233,8 +220,6 @@ model Organization {
   city                      String?
   territory                 String?
   status                    OrganizationStatus @default(ACTIVE)
-  distributorMode           DistributorMode?
-  upgradedToIndependentAt   DateTime?
   createdAt                 DateTime           @default(now())
   updatedAt                 DateTime           @updatedAt
 
@@ -243,13 +228,9 @@ model Organization {
   invitationsSent           UserInvitation[]   @relation("InvitingOrg")
   invitationsTargeting      UserInvitation[]   @relation("TargetOrg")
   applicationsCreated       OrganizationApplication[] @relation("CreatedOrgApplication")
-  upgradeApplications       OrganizationApplication[] @relation("UpgradeOrgApplication")
 
   companyConnections        CompanyDistributorConnection[] @relation("CompanyConnections")
   distributorConnections    CompanyDistributorConnection[] @relation("DistributorConnections")
-
-  suppliers                 Supplier[]         @relation("OrgSuppliers")
-  linkedAsSupplier          Supplier[]         @relation("SupplierLinkedCompany")
 
   categories                Category[]
   products                  Product[]
@@ -281,8 +262,6 @@ model Organization {
 
   notifications             Notification[]
   auditLogs                 AuditLog[]
-  distributorSponsorships   DistributorSponsorship[] @relation("DistributorSponsorships")
-  companySponsorships       DistributorSponsorship[] @relation("CompanySponsorships")
 
   @@index([type, status])
 }
@@ -324,7 +303,6 @@ model OrganizationApplication {
   reviewedById          String?           @db.Uuid
   reviewedAt            DateTime?
   createdOrganizationId String?           @db.Uuid
-  targetOrganizationId  String?           @db.Uuid
   activationTokenHash   String?           @unique
   activationExpiresAt   DateTime?
   activatedAt           DateTime?
@@ -333,8 +311,6 @@ model OrganizationApplication {
 
   reviewedBy            User?             @relation("ApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   createdOrganization   Organization?     @relation("CreatedOrgApplication", fields: [createdOrganizationId], references: [id], onDelete: SetNull)
-  targetOrganization    Organization?     @relation("UpgradeOrgApplication", fields: [targetOrganizationId], references: [id], onDelete: SetNull)
-  sponsorshipUpgrades   DistributorSponsorship[] @relation("SponsorshipUpgradeApplication")
 
   @@index([status, applicationType])
   @@index([applicantEmail])
@@ -473,7 +449,6 @@ model CompanyDistributorConnection {
   productShares                         ProductShare[]
   purchaseOrders                        PurchaseOrder[]
   dispatches                            Dispatch[]
-  sponsorships                          DistributorSponsorship[]
 
   @@unique([id, companyId, distributorId])
   // Note: PostgreSQL partial unique index enforces at most one PENDING/ACTIVE/SUSPENDED row per (companyId, distributorId),
@@ -483,61 +458,8 @@ model CompanyDistributorConnection {
   @@index([companyId, status])
 }
 
-// Preserves immutable sponsorship & upgrade history when a COMPANY_SPONSORED distributor upgrades to INDEPENDENT
-model DistributorSponsorship {
-  id                      String            @id @default(uuid()) @db.Uuid
-  distributorId           String            @db.Uuid
-  companyId               String            @db.Uuid
-  connectionId            String?           @db.Uuid
-  upgradeApplicationId    String?           @db.Uuid
-  status                  SponsorshipStatus @default(ACTIVE)
-  startedAt               DateTime          @default(now())
-  upgradedToIndependentAt DateTime?
-  endedAt                 DateTime?
-  notes                   String?
-  createdAt               DateTime          @default(now())
-  updatedAt               DateTime          @updatedAt
-
-  distributor             Organization                  @relation("DistributorSponsorships", fields: [distributorId], references: [id], onDelete: Restrict)
-  company                 Organization                  @relation("CompanySponsorships", fields: [companyId], references: [id], onDelete: Restrict)
-  connection              CompanyDistributorConnection? @relation(fields: [connectionId, companyId, distributorId], references: [id, companyId, distributorId], onDelete: Restrict)
-  upgradeApplication      OrganizationApplication?      @relation("SponsorshipUpgradeApplication", fields: [upgradeApplicationId], references: [id], onDelete: SetNull)
-
-  @@index([distributorId, status])
-  @@index([companyId, status])
-}
-
 // ============================================================================
-// 4. EXTERNAL SUPPLIERS (FOR INDEPENDENT DISTRIBUTORS)
-// ============================================================================
-
-model Supplier {
-  id              String       @id @default(uuid()) @db.Uuid
-  organizationId  String       @db.Uuid
-  linkedCompanyId String?      @db.Uuid
-  code            String
-  name            String
-  panVat          String?
-  contactPerson   String?
-  phone           String?
-  email           String?
-  address         String?
-  status          RecordStatus @default(ACTIVE)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-
-  organization    Organization  @relation("OrgSuppliers", fields: [organizationId], references: [id], onDelete: Cascade)
-  linkedCompany   Organization? @relation("SupplierLinkedCompany", fields: [linkedCompanyId], references: [id], onDelete: SetNull)
-  products        Product[]
-  purchaseOrders  PurchaseOrder[]
-
-  @@unique([id, organizationId])
-  @@unique([organizationId, code])
-  @@index([organizationId, status])
-}
-
-// ============================================================================
-// 5. PRIVATE CATALOGS, VARIANTS, BATCHES, SHARING & LINKING
+// 4. PRIVATE CATALOGS, VARIANTS, BATCHES, SHARING & LINKING
 // ============================================================================
 
 model Category {
@@ -562,7 +484,6 @@ model Product {
   id              String        @id @default(uuid()) @db.Uuid
   organizationId  String        @db.Uuid
   categoryId      String?       @db.Uuid
-  supplierId      String?       @db.Uuid
   sourceProductId String?       @db.Uuid
   name            String
   brand           String
@@ -574,7 +495,6 @@ model Product {
 
   organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   category        Category?     @relation(fields: [categoryId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  supplier        Supplier?     @relation(fields: [supplierId, organizationId], references: [id, organizationId], onDelete: Restrict)
   sourceProduct   Product?      @relation("LinkedSourceProduct", fields: [sourceProductId], references: [id], onDelete: SetNull)
   derivedProducts Product[]     @relation("LinkedSourceProduct")
 
@@ -911,7 +831,6 @@ model PurchaseOrder {
   poNumber               String
   buyerOrganizationId    String              @db.Uuid
   sellerOrganizationId   String?             @db.Uuid // Set when ordering from a connected platform Company
-  externalSupplierId     String?             @db.Uuid // Set when an Independent Distributor orders from an external Supplier
   connectionId           String?             @db.Uuid
   destinationWarehouseId String?             @db.Uuid
   status                 PurchaseOrderStatus @default(SUBMITTED)
@@ -928,7 +847,6 @@ model PurchaseOrder {
 
   buyerOrganization      Organization        @relation("BuyerPurchaseOrders", fields: [buyerOrganizationId], references: [id], onDelete: Restrict)
   sellerOrganization     Organization?       @relation("SellerPurchaseOrders", fields: [sellerOrganizationId], references: [id], onDelete: Restrict)
-  externalSupplier       Supplier?           @relation(fields: [externalSupplierId, buyerOrganizationId], references: [id, organizationId], onDelete: Restrict)
   connection             CompanyDistributorConnection? @relation(fields: [connectionId, sellerOrganizationId, buyerOrganizationId], references: [id, companyId, distributorId], onDelete: Restrict)
   destinationWarehouse   Warehouse?          @relation("PODestinationWarehouse", fields: [destinationWarehouseId, buyerOrganizationId], references: [id, organizationId], onDelete: Restrict)
   createdBy              User                @relation("PurchaseOrderCreatedBy", fields: [createdById, buyerOrganizationId], references: [id, organizationId], onDelete: Restrict)
@@ -944,7 +862,6 @@ model PurchaseOrder {
   @@unique([buyerOrganizationId, poNumber])
   @@index([sellerOrganizationId, status])
   @@index([buyerOrganizationId, status])
-  @@index([externalSupplierId])
   @@index([connectionId])
 }
 
@@ -952,7 +869,7 @@ model PurchaseOrderLine {
   id                    String         @id @default(uuid()) @db.Uuid
   purchaseOrderId       String         @db.Uuid
   buyerOrganizationId   String         @db.Uuid
-  variantOrganizationId String         @db.Uuid // Company org ID for connected POs; buyer org ID for external supplier POs
+  variantOrganizationId String         @db.Uuid // Company org ID for connected POs
   variantId             String         @db.Uuid
   orderedCases          Decimal        @db.Decimal(12, 2)
   orderedBaseQty        Decimal        @db.Decimal(14, 4)
@@ -1369,4 +1286,14 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@index([entityType, entityId])
+}
+
+model RateLimitBucket {
+  key         String   @id
+  count       Int      @default(1)
+  windowStart DateTime @default(now())
+  expiresAt   DateTime
+  updatedAt   DateTime @updatedAt
+
+  @@index([expiresAt])
 }

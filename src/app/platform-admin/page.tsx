@@ -1,36 +1,89 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
-import { ApplicationsReviewClient } from "@/components/platform-admin/ApplicationsReviewClient";
+import { DashboardOverview } from "@/components/platform-admin/DashboardOverview";
 
 export const dynamic = "force-dynamic";
 
-export default async function PlatformAdminPage() {
-  const applications = await prisma.organizationApplication.findMany({
-    where: {
-      applicationType: "COMPANY_REGISTRATION",
-    },
-    orderBy: { submittedAt: "desc" },
-    select: {
-      id: true,
-      status: true,
-      organizationName: true,
-      panVat: true,
-      address: true,
-      city: true,
-      territory: true,
-      applicantName: true,
-      applicantEmail: true,
-      applicantPhone: true,
-      documentsJson: true,
-      rejectionReason: true,
-      submittedAt: true,
-    },
-  });
+export default async function PlatformAdminDashboardPage() {
+  const [
+    totalCompanies,
+    pendingApplications,
+    approvedCompanies,
+    rejectedApplications,
+    totalDistributors,
+    recentApplications,
+    recentLogs,
+  ] = await Promise.all([
+    prisma.organization.count({
+      where: { type: "COMPANY" },
+    }),
+    prisma.organizationApplication.count({
+      where: {
+        applicationType: "COMPANY_REGISTRATION",
+        status: { in: ["SUBMITTED", "UNDER_REVIEW", "INFO_REQUESTED"] },
+      },
+    }),
+    prisma.organization.count({
+      where: { type: "COMPANY", status: "ACTIVE" },
+    }),
+    prisma.organizationApplication.count({
+      where: {
+        applicationType: "COMPANY_REGISTRATION",
+        status: "REJECTED",
+      },
+    }),
+    prisma.organization.count({
+      where: { type: "DISTRIBUTOR" },
+    }),
+    prisma.organizationApplication.findMany({
+      where: { applicationType: "COMPANY_REGISTRATION" },
+      orderBy: { submittedAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        organizationName: true,
+        applicantName: true,
+        applicantEmail: true,
+        panVat: true,
+        status: true,
+        submittedAt: true,
+      },
+    }),
+    prisma.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: {
+        actorUser: {
+          select: { firstName: true, lastName: true, email: true },
+        },
+      },
+    }),
+  ]);
 
-  const serialized = applications.map((app) => ({
-    ...app,
-    submittedAt: app.submittedAt.toISOString(),
-  }));
-
-  return <ApplicationsReviewClient initialApplications={serialized} />;
+  return (
+    <DashboardOverview
+      metrics={{
+        totalCompanies,
+        pendingApplications,
+        approvedCompanies,
+        rejectedApplications,
+        totalDistributors,
+      }}
+      recentApplications={recentApplications.map((app) => ({
+        ...app,
+        submittedAt: app.submittedAt.toISOString(),
+      }))}
+      recentActivities={recentLogs.map((log) => ({
+        id: log.id,
+        action: log.action,
+        entityType: log.entityType,
+        entityId: log.entityId,
+        actorName: log.actorUser
+          ? `${log.actorUser.firstName} ${log.actorUser.lastName}`.trim()
+          : "System",
+        actorEmail: log.actorUser?.email ?? null,
+        createdAt: log.createdAt.toISOString(),
+      }))}
+    />
+  );
 }

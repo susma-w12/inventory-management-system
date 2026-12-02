@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth/session";
+import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
 import {
   sendCompanyApplicationApprovedEmail,
   sendCompanyApplicationRejectedEmail,
@@ -36,7 +37,7 @@ function normalizeOrganizationCodeBase(name: string): string {
 }
 
 export async function POST(
-  request: Request,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireApiAuth(["PLATFORM_ADMIN"]);
@@ -77,22 +78,41 @@ export async function POST(
       process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
 
     if (action === "REJECT") {
-      const reason = notes || "Application did not meet verification requirements.";
+      if (!notes) {
+        return NextResponse.json(
+          { error: "A rejection reason is required when rejecting an application." },
+          { status: 400 }
+        );
+      }
+
       await prisma.organizationApplication.update({
         where: { id },
         data: {
           status: "REJECTED",
-          rejectionReason: reason,
+          rejectionReason: notes,
           reviewedById: auth.user.id,
           reviewedAt: new Date(),
         },
+      });
+
+      await recordPlatformAuditLog({
+        actorUserId: auth.user.id,
+        action: "APPLICATION_REJECTED",
+        entityType: "OrganizationApplication",
+        entityId: id,
+        metadata: {
+          organizationName: application.organizationName,
+          applicantEmail: application.applicantEmail,
+          reason: notes,
+        },
+        req: request,
       });
 
       await sendCompanyApplicationRejectedEmail({
         to: application.applicantEmail,
         applicantName: application.applicantName,
         companyName: application.organizationName,
-        reason,
+        reason: notes,
       });
 
       return NextResponse.json({ success: true, status: "REJECTED" });
@@ -218,6 +238,21 @@ export async function POST(
     if (!result) {
       throw new Error("Failed to generate a unique organization code.");
     }
+
+    await recordPlatformAuditLog({
+      actorUserId: auth.user.id,
+      organizationId: result.org.id,
+      action: "APPLICATION_APPROVED",
+      entityType: "OrganizationApplication",
+      entityId: id,
+      metadata: {
+        organizationName: result.org.name,
+        organizationCode: result.org.code,
+        adminEmail: result.user.email,
+        notes: notes || null,
+      },
+      req: request,
+    });
 
     await sendCompanyApplicationApprovedEmail({
       to: result.user.email,

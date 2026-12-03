@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   FileCheck2,
@@ -15,7 +15,6 @@ import {
   ChevronRight,
   X,
   ShieldCheck,
-  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/components/layout/SidebarContext";
@@ -79,24 +78,35 @@ const PLATFORM_ADMIN_SECTIONS: NavSection[] = [
   },
 ];
 
-export function PlatformAdminSidebar() {
+export function PlatformAdminSidebar({
+  pendingApplicationsCount = 0,
+}: {
+  pendingApplicationsCount?: number;
+}) {
   const pathname = usePathname() || "/platform-admin";
-  const router = useRouter();
   const { isCollapsed, isMobileOpen, toggleSidebar, toggleMobile, setIsMobileOpen } =
     useSidebar();
   const closeMobile = () => setIsMobileOpen(false);
+
+  const sections = React.useMemo(
+    () =>
+      PLATFORM_ADMIN_SECTIONS.map((section) => ({
+        ...section,
+        items: section.items.map((item) =>
+          item.href === "/platform-admin/applications" &&
+          pendingApplicationsCount > 0
+            ? { ...item, badge: pendingApplicationsCount }
+            : item
+        ),
+      })),
+    [pendingApplicationsCount]
+  );
 
   const isRouteActive = (href: string) => {
     if (href === "/platform-admin") {
       return pathname === "/platform-admin";
     }
     return pathname === href || pathname.startsWith(`${href}/`);
-  };
-
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
   };
 
   const effectiveCollapsed = isCollapsed && !isMobileOpen;
@@ -167,7 +177,7 @@ export function PlatformAdminSidebar() {
 
         {/* MIDDLE: Grouped Navigation */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-4 navy-scrollbar space-y-5">
-          {PLATFORM_ADMIN_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <div key={section.title}>
               {!effectiveCollapsed && (
                 <div className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
@@ -189,42 +199,19 @@ export function PlatformAdminSidebar() {
           ))}
         </div>
 
-        {/* BOTTOM: Logout & Collapse */}
-        <div className="shrink-0 border-t border-white/[0.08] p-2 bg-black/10 space-y-1">
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign out"
-            className={cn(
-              "w-full flex items-center rounded-lg text-red-300 hover:text-red-200 hover:bg-red-500/10 transition-colors text-xs font-medium",
-              effectiveCollapsed
-                ? "justify-center p-2.5"
-                : "justify-start gap-2.5 px-3 py-2"
-            )}
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {!effectiveCollapsed && <span className="truncate">Logout</span>}
-          </button>
-
+        {/* BOTTOM: Collapse */}
+        <div className="shrink-0 border-t border-white/[0.08] p-2 bg-black/10">
           <button
             type="button"
             onClick={toggleSidebar}
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={cn(
-              "hidden lg:flex w-full items-center rounded-lg text-[#94A3B8] hover:text-[#FCFBFD] hover:bg-white/[0.06] transition-colors text-xs font-medium",
-              effectiveCollapsed
-                ? "justify-center p-2.5"
-                : "justify-start gap-2.5 px-3 py-2"
-            )}
+            className="hidden lg:flex w-full items-center justify-center rounded-lg p-2.5 text-[#94A3B8] hover:text-[#FCFBFD] hover:bg-white/[0.06] transition-colors"
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {effectiveCollapsed ? (
               <ChevronRight className="w-4 h-4" />
             ) : (
-              <>
-                <ChevronLeft className="w-4 h-4 shrink-0" />
-                <span className="truncate">Collapse Sidebar</span>
-              </>
+              <ChevronLeft className="w-4 h-4" />
             )}
           </button>
         </div>

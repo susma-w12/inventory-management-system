@@ -4,7 +4,6 @@ import {
   Building2,
   Clock,
   CheckCircle2,
-  XCircle,
   Store,
   ArrowRight,
   ScrollText,
@@ -16,8 +15,7 @@ import { ApplicationStatusBadge } from "./StatusBadge";
 export interface DashboardMetrics {
   totalCompanies: number;
   pendingApplications: number;
-  approvedCompanies: number;
-  rejectedApplications: number;
+  activeCompanies: number;
   totalDistributors: number;
 }
 
@@ -74,46 +72,30 @@ export function DashboardOverview({
       </div>
 
       {/* Compact KPI Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <PlatformKpiCard
           title="Registered Companies"
           value={metrics.totalCompanies}
-          subtitle="Total COMPANY tenants"
           icon={Building2}
-          iconColor="text-[#22A2EA]"
+          iconContainerClass="bg-sky-50 border-sky-200 text-sky-700"
         />
         <PlatformKpiCard
           title="Pending Applications"
           value={metrics.pendingApplications}
-          subtitle={
-            metrics.pendingApplications > 0 ? "Requires review" : "All caught up"
-          }
-          subtitleColor={metrics.pendingApplications > 0 ? "amber" : "slate"}
           icon={Clock}
-          iconColor="text-amber-500"
+          iconContainerClass="bg-amber-50 border-amber-200 text-amber-700"
         />
         <PlatformKpiCard
-          title="Approved Companies"
-          value={metrics.approvedCompanies}
-          subtitle="Active & approved"
-          subtitleColor="emerald"
+          title="Active Companies"
+          value={metrics.activeCompanies}
           icon={CheckCircle2}
-          iconColor="text-emerald-600"
-        />
-        <PlatformKpiCard
-          title="Rejected Applications"
-          value={metrics.rejectedApplications}
-          subtitle="Declined registrations"
-          subtitleColor={metrics.rejectedApplications > 0 ? "red" : "slate"}
-          icon={XCircle}
-          iconColor="text-red-500"
+          iconContainerClass="bg-emerald-50 border-emerald-200 text-emerald-700"
         />
         <PlatformKpiCard
           title="Total Distributors"
           value={metrics.totalDistributors}
-          subtitle="Linked distributor orgs"
           icon={Store}
-          iconColor="text-indigo-500"
+          iconContainerClass="bg-indigo-50 border-indigo-200 text-indigo-700"
         />
       </div>
 
@@ -160,7 +142,12 @@ export function DashboardOverview({
                       className="hover:bg-slate-50/80 transition-colors"
                     >
                       <td className="px-4 py-3 font-medium text-slate-900">
-                        <div>{app.organizationName}</div>
+                        <Link
+                          href={`/platform-admin/applications?id=${app.id}`}
+                          className="hover:text-[#22A2EA] transition-colors"
+                        >
+                          {app.organizationName}
+                        </Link>
                         {app.panVat && (
                           <div className="text-[11px] text-slate-400">
                             PAN/VAT: {app.panVat}

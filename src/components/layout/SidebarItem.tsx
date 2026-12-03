@@ -8,6 +8,7 @@ export interface NavItemConfig {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
+  badge?: number;
 }
 
 interface SidebarItemProps {
@@ -50,6 +51,9 @@ export function SidebarItem({ item, isActive, isCollapsed }: SidebarItemProps) {
                 : "text-[#94A3B8] group-hover:text-[#FCFBFD]"
             )}
           />
+          {typeof item.badge === "number" && item.badge > 0 && (
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#22A2EA]" />
+          )}
         </Link>
 
         {/* Clean Enterprise Floating Tooltip */}
@@ -95,7 +99,12 @@ export function SidebarItem({ item, isActive, isCollapsed }: SidebarItemProps) {
             : "text-[#64748B] group-hover:text-[#FCFBFD]"
         )}
       />
-      <span className="truncate tracking-tight">{item.label}</span>
+      <span className="truncate tracking-tight flex-1">{item.label}</span>
+      {typeof item.badge === "number" && item.badge > 0 && (
+        <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-semibold bg-[#22A2EA]/20 text-[#22A2EA]">
+          {item.badge > 99 ? "99+" : item.badge}
+        </span>
+      )}
     </Link>
   );
 }

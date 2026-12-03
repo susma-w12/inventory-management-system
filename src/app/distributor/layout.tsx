@@ -16,7 +16,7 @@ export default async function DistributorLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await requireAuth(["DISTRIBUTOR_ADMIN", "DISTRIBUTOR_EMPLOYEE"]);
+  const user = await requireAuth(["DISTRIBUTOR_ADMIN"]);
 
   return (
     <AuthUserProvider user={user}>

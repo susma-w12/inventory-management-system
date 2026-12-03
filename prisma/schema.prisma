@@ -42,9 +42,7 @@ enum ApplicationStatus {
 enum UserRole {
   PLATFORM_ADMIN
   COMPANY_ADMIN
-  COMPANY_EMPLOYEE
   DISTRIBUTOR_ADMIN
-  DISTRIBUTOR_EMPLOYEE
   SALESMAN
 }
 
@@ -55,7 +53,6 @@ enum UserStatus {
 }
 
 enum InvitationType {
-  EMPLOYEE
   SALESMAN
   SPONSORED_DISTRIBUTOR
 }

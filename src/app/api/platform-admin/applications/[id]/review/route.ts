@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth/session";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
 import {
   sendCompanyApplicationApprovedEmail,
+  sendCompanyApplicationInfoRequestedEmail,
   sendCompanyApplicationRejectedEmail,
 } from "@/lib/email/resend";
 
@@ -46,12 +48,24 @@ export async function POST(
   try {
     const { id } = await context.params;
     const body = await request.json();
-    const action = body?.action as "APPROVE" | "REJECT";
+    const action = body?.action as
+      | "APPROVE"
+      | "REJECT"
+      | "MARK_UNDER_REVIEW"
+      | "REQUEST_INFO";
     const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
 
-    if (action !== "APPROVE" && action !== "REJECT") {
+    if (
+      action !== "APPROVE" &&
+      action !== "REJECT" &&
+      action !== "MARK_UNDER_REVIEW" &&
+      action !== "REQUEST_INFO"
+    ) {
       return NextResponse.json(
-        { error: "Action must be APPROVE or REJECT." },
+        {
+          error:
+            "Action must be APPROVE, REJECT, MARK_UNDER_REVIEW, or REQUEST_INFO.",
+        },
         { status: 400 }
       );
     }
@@ -77,6 +91,80 @@ export async function POST(
     const origin =
       process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
 
+    if (action === "MARK_UNDER_REVIEW") {
+      await prisma.organizationApplication.update({
+        where: { id },
+        data: {
+          status: "UNDER_REVIEW",
+          reviewNotes: notes || application.reviewNotes,
+          reviewedById: auth.user.id,
+          reviewedAt: new Date(),
+        },
+      });
+
+      await recordPlatformAuditLog({
+        actorUserId: auth.user.id,
+        action: "APPLICATION_MARKED_UNDER_REVIEW",
+        entityType: "OrganizationApplication",
+        entityId: id,
+        metadata: {
+          organizationName: application.organizationName,
+          applicantEmail: application.applicantEmail,
+          notes: notes || null,
+        },
+        req: request,
+      });
+
+      return NextResponse.json({ success: true, status: "UNDER_REVIEW" });
+    }
+
+    if (action === "REQUEST_INFO") {
+      if (!notes) {
+        return NextResponse.json(
+          {
+            error:
+              "A clear message is required when requesting additional information.",
+          },
+          { status: 400 }
+        );
+      }
+
+      await prisma.organizationApplication.update({
+        where: { id },
+        data: {
+          status: "INFO_REQUESTED",
+          infoRequestedMessage: notes,
+          reviewedById: auth.user.id,
+          reviewedAt: new Date(),
+        },
+      });
+
+      await recordPlatformAuditLog({
+        actorUserId: auth.user.id,
+        action: "APPLICATION_INFO_REQUESTED",
+        entityType: "OrganizationApplication",
+        entityId: id,
+        metadata: {
+          organizationName: application.organizationName,
+          applicantEmail: application.applicantEmail,
+          message: notes,
+        },
+        req: request,
+      });
+
+      await sendCompanyApplicationInfoRequestedEmail({
+        to: application.applicantEmail,
+        applicantName: application.applicantName,
+        companyName: application.organizationName,
+        message: notes,
+        actionUrl: `${origin}/pending-approval`,
+      });
+
+      return NextResponse.json({ success: true, status: "INFO_REQUESTED" });
+    }
+
+    const payload = (application.documentsJson ?? {}) as ApplicationJsonPayload;
+
     if (action === "REJECT") {
       if (!notes) {
         return NextResponse.json(
@@ -95,6 +183,78 @@ export async function POST(
         },
       });
 
+      // Safe cleanup of unactivated Supabase Auth account so the applicant can reapply
+      const supabaseUserId = payload.adminAccount?.supabaseUserId;
+      let authCleanupStatus = "NO_LINKED_AUTH_USER";
+
+      if (supabaseUserId) {
+        const existingPrismaUser = await prisma.user.findFirst({
+          where: {
+            OR: [
+              { id: supabaseUserId },
+              {
+                email: {
+                  equals: application.applicantEmail,
+                  mode: "insensitive",
+                },
+              },
+            ],
+          },
+          select: { id: true, organizationId: true },
+        });
+
+        const otherActiveApp = await prisma.organizationApplication.findFirst({
+          where: {
+            id: { not: id },
+            applicantEmail: {
+              equals: application.applicantEmail,
+              mode: "insensitive",
+            },
+            status: {
+              in: [
+                "SUBMITTED",
+                "UNDER_REVIEW",
+                "INFO_REQUESTED",
+                "APPROVED",
+                "ACTIVATED",
+              ],
+            },
+          },
+          select: { id: true },
+        });
+
+        if (existingPrismaUser || otherActiveApp) {
+          authCleanupStatus = "SKIPPED_EXISTING_USER_OR_ACTIVE_APPLICATION";
+        } else {
+          const supabaseAdmin = createSupabaseAdminClient();
+          const { error: deleteError } =
+            await supabaseAdmin.auth.admin.deleteUser(supabaseUserId);
+
+          if (!deleteError) {
+            authCleanupStatus = "DELETED_UNACTIVATED_AUTH_USER";
+            await recordPlatformAuditLog({
+              actorUserId: auth.user.id,
+              action: "UNACTIVATED_AUTH_USER_DELETED",
+              entityType: "OrganizationApplication",
+              entityId: id,
+              metadata: {
+                deletedSupabaseUserId: supabaseUserId,
+                applicantEmail: application.applicantEmail,
+                reason: "Application rejected; safe reapplication cleanup",
+              },
+              req: request,
+            });
+          } else if (
+            deleteError.message.toLowerCase().includes("not found") ||
+            deleteError.status === 404
+          ) {
+            authCleanupStatus = "ALREADY_ABSENT";
+          } else {
+            authCleanupStatus = `CLEANUP_FAILED: ${deleteError.message}`;
+          }
+        }
+      }
+
       await recordPlatformAuditLog({
         actorUserId: auth.user.id,
         action: "APPLICATION_REJECTED",
@@ -104,6 +264,7 @@ export async function POST(
           organizationName: application.organizationName,
           applicantEmail: application.applicantEmail,
           reason: notes,
+          authCleanupStatus,
         },
         req: request,
       });
@@ -115,11 +276,14 @@ export async function POST(
         reason: notes,
       });
 
-      return NextResponse.json({ success: true, status: "REJECTED" });
+      return NextResponse.json({
+        success: true,
+        status: "REJECTED",
+        authCleanupStatus,
+      });
     }
 
     // APPROVE: Create Organization, OrganizationSettings, and Company Admin User atomically
-    const payload = (application.documentsJson ?? {}) as ApplicationJsonPayload;
     const companyMeta = payload.companyMetadata ?? {};
     const adminMeta = payload.adminAccount ?? {};
 
@@ -171,6 +335,7 @@ export async function POST(
               panVat: application.panVat,
               address: application.address,
               city: application.city,
+              territory: application.territory,
               phone: companyMeta.companyPhone || application.applicantPhone,
               email: companyMeta.companyEmail || application.applicantEmail,
             },

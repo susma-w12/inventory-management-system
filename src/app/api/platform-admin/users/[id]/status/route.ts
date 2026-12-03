@@ -26,6 +26,13 @@ export async function PATCH(
       );
     }
 
+    if (nextStatus === "DISABLED" && !reason) {
+      return NextResponse.json(
+        { error: "A reason is required when deactivating a user account." },
+        { status: 400 }
+      );
+    }
+
     if (id === auth.user.id && nextStatus !== "ACTIVE") {
       return NextResponse.json(
         { error: "You cannot deactivate your own Platform Admin account." },

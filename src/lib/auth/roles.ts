@@ -1,40 +1,63 @@
 import type { OrganizationType, UserRole } from "@/generated/prisma/enums";
 
-export const ROLE_DASHBOARD_MAP: Record<UserRole, string> = {
+export const SUPPORTED_ROLES = [
+  "PLATFORM_ADMIN",
+  "COMPANY_ADMIN",
+  "DISTRIBUTOR_ADMIN",
+  "SALESMAN",
+] as const;
+
+export type SupportedUserRole = (typeof SUPPORTED_ROLES)[number];
+
+export function isSupportedRole(role: string): role is SupportedUserRole {
+  return (SUPPORTED_ROLES as readonly string[]).includes(role);
+}
+
+export const ROLE_DASHBOARD_MAP: Record<SupportedUserRole, string> = {
   PLATFORM_ADMIN: "/platform-admin",
   COMPANY_ADMIN: "/company-admin",
-  COMPANY_EMPLOYEE: "/company-admin",
   DISTRIBUTOR_ADMIN: "/distributor",
-  DISTRIBUTOR_EMPLOYEE: "/distributor",
   SALESMAN: "/salesman",
 };
 
-export const ROLE_LABELS: Record<UserRole, string> = {
+export const ROLE_LABELS: Record<SupportedUserRole, string> = {
   PLATFORM_ADMIN: "Platform Admin",
   COMPANY_ADMIN: "Company Admin",
-  COMPANY_EMPLOYEE: "Company Staff",
   DISTRIBUTOR_ADMIN: "Distributor Admin",
-  DISTRIBUTOR_EMPLOYEE: "Distributor Staff",
   SALESMAN: "Field Salesman",
 };
 
-export const ROLE_EXPECTED_ORG_TYPE: Record<UserRole, OrganizationType | null> = {
+export const ROLE_EXPECTED_ORG_TYPE: Record<
+  SupportedUserRole,
+  OrganizationType | null
+> = {
   PLATFORM_ADMIN: null,
   COMPANY_ADMIN: "COMPANY",
-  COMPANY_EMPLOYEE: "COMPANY",
   DISTRIBUTOR_ADMIN: "DISTRIBUTOR",
-  DISTRIBUTOR_EMPLOYEE: "DISTRIBUTOR",
   SALESMAN: "DISTRIBUTOR",
 };
 
+export function getRoleLabel(role: UserRole): string {
+  if (!isSupportedRole(role)) {
+    return role;
+  }
+  return ROLE_LABELS[role];
+}
+
 export function getDashboardPathForRole(role: UserRole): string {
-  return ROLE_DASHBOARD_MAP[role] ?? "/login";
+  if (!isSupportedRole(role)) {
+    return "/login";
+  }
+  return ROLE_DASHBOARD_MAP[role];
 }
 
 export function isRoleCompatibleWithOrg(
   role: UserRole,
   orgType: OrganizationType | null | undefined
 ): boolean {
+  if (!isSupportedRole(role)) {
+    return false;
+  }
   const expected = ROLE_EXPECTED_ORG_TYPE[role];
   if (expected === null) {
     return orgType == null;

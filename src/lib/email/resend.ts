@@ -231,7 +231,7 @@ export async function sendCompanyApplicationRejectedEmail(params: {
         <strong>Reason:</strong> ${params.reason}
       </div>
       <p style="font-size: 12px; color: #64748B; margin: 0;">
-        If you believe this was in error or would like to provide updated documentation, please contact support.
+        If you believe this was in error or would like to provide updated documentation, please contact support or submit a new registration application.
       </p>
     `
   );
@@ -239,6 +239,43 @@ export async function sendCompanyApplicationRejectedEmail(params: {
   return sendEmail({
     to: params.to,
     subject: `Application Update: ${params.companyName}`,
+    html,
+  });
+}
+
+export async function sendCompanyApplicationInfoRequestedEmail(params: {
+  to: string;
+  applicantName: string;
+  companyName: string;
+  message: string;
+  actionUrl: string;
+}) {
+  const html = wrapEmailLayout(
+    "Additional Information Requested",
+    `
+      <p style="font-size: 13px; color: #334155; line-height: 1.6; margin: 0 0 14px 0;">
+        Hello ${params.applicantName},
+      </p>
+      <p style="font-size: 13px; color: #334155; line-height: 1.6; margin: 0 0 14px 0;">
+        Our Platform Admin team reviewed your registration application for <strong>${params.companyName}</strong> and requires additional information or updated documentation before proceeding:
+      </p>
+      <div style="padding: 14px; background-color: #FEF3C7; border: 1px solid #FDE68A; border-radius: 8px; font-size: 13px; color: #92400E; margin-bottom: 18px; white-space: pre-wrap;">
+        ${params.message}
+      </div>
+      <div style="margin: 20px 0;">
+        <a href="${params.actionUrl}" style="display: inline-block; background-color: #22A2EA; color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none; padding: 10px 18px; border-radius: 6px;">
+          Respond &amp; Submit Information
+        </a>
+      </div>
+      <p style="font-size: 12px; color: #64748B; margin: 0;">
+        Sign in with your registered email and password to view the request and submit your response.
+      </p>
+    `
+  );
+
+  return sendEmail({
+    to: params.to,
+    subject: `Action Required: Additional Information for ${params.companyName}`,
     html,
   });
 }

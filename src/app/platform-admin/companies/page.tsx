@@ -13,7 +13,13 @@ export default async function PlatformAdminCompaniesPage() {
     orderBy: { createdAt: "desc" },
     include: {
       _count: {
-        select: { users: true },
+        select: {
+          users: true,
+          warehouses: true,
+          products: true,
+          retailerOrders: true,
+          invoices: true,
+        },
       },
       users: {
         where: { role: "COMPANY_ADMIN" },
@@ -50,6 +56,12 @@ export default async function PlatformAdminCompaniesPage() {
     status: c.status,
     createdAt: c.createdAt.toISOString(),
     totalUsers: c._count.users,
+    operationalSummary: {
+      warehouses: c._count.warehouses,
+      products: c._count.products,
+      retailerOrders: c._count.retailerOrders,
+      invoices: c._count.invoices,
+    },
     admins: c.users,
     distributors: c.companyConnections.map((conn) => ({
       connectionId: conn.id,

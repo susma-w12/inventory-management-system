@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { ShieldCheck, KeyRound, Server, Loader2 } from "lucide-react";
+import {
+  ShieldCheck,
+  KeyRound,
+  Server,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+  Activity,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RoleBadge, UserStatusBadge } from "./StatusBadge";
 
@@ -18,12 +26,20 @@ interface SettingsClientProps {
   platformInfo: {
     architecture: string;
     storageBucket: string;
+    activePlatformAdmins: number;
+  };
+  readiness: {
+    resendConfigured: boolean;
+    appUrlConfigured: boolean;
+    appUrlValue: string | null;
+    bucketReachable: boolean;
   };
 }
 
 export function SettingsClient({
   adminUser,
   platformInfo,
+  readiness,
 }: SettingsClientProps) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -166,10 +182,87 @@ export function SettingsClient({
               </dd>
             </div>
             <div className="flex items-center justify-between">
+              <dt className="text-slate-500">Active Platform Admins</dt>
+              <dd className="font-semibold text-slate-900">
+                {platformInfo.activePlatformAdmins}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between">
               <dt className="text-slate-500">Public Admin Signup</dt>
-              <dd className="text-emerald-700 font-medium">Disabled (Env Bootstrap)</dd>
+              <dd className="text-emerald-700 font-medium">Disabled (CLI Seed Only)</dd>
             </div>
           </dl>
+        </div>
+      </div>
+
+      {/* System Readiness (Read-Only) */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <Activity className="w-4 h-4 text-[#22A2EA]" />
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              System Readiness
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Read-only verification of email delivery, application URLs, and document storage.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-lg border border-slate-200 p-3.5 flex items-start justify-between gap-2">
+            <div>
+              <div className="font-semibold text-slate-800">Transactional Email</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                RESEND_API_KEY
+              </div>
+            </div>
+            {readiness.resendConfigured ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                <CheckCircle2 className="w-3 h-3" /> Configured
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                <AlertTriangle className="w-3 h-3" /> Missing
+              </span>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-slate-200 p-3.5 flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-semibold text-slate-800">Public App URL</div>
+              <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                {readiness.appUrlValue || "NEXT_PUBLIC_APP_URL"}
+              </div>
+            </div>
+            {readiness.appUrlConfigured ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
+                <CheckCircle2 className="w-3 h-3" /> Configured
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full shrink-0">
+                <AlertTriangle className="w-3 h-3" /> Fallback
+              </span>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-slate-200 p-3.5 flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-semibold text-slate-800">Storage Bucket</div>
+              <div className="text-[11px] text-slate-500 mt-0.5 truncate font-mono">
+                {platformInfo.storageBucket}
+              </div>
+            </div>
+            {readiness.bucketReachable ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
+                <CheckCircle2 className="w-3 h-3" /> Reachable
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded-full shrink-0">
+                <AlertTriangle className="w-3 h-3" /> Unreachable
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Clock, AlertTriangle, CheckCircle2, Building2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignOutButton } from "@/components/auth/SignOutButton";
+import { ApplicationResponseForm } from "@/components/auth/ApplicationResponseForm";
 import { getAuthContext } from "@/lib/auth/session";
 import { getDashboardPathForRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/prisma";
@@ -43,6 +44,8 @@ export default async function PendingApprovalPage({
     : null;
 
   const isRejected = application?.status === "REJECTED";
+  const isInfoRequested = application?.status === "INFO_REQUESTED";
+  const isUnderReview = application?.status === "UNDER_REVIEW";
 
   return (
     <AuthShell
@@ -62,11 +65,17 @@ export default async function PendingApprovalPage({
           className={`flex items-start gap-3 p-4 rounded-xl border ${
             isRejected
               ? "bg-[#FEECE8] border-[#F42902]/30 text-[#991B1B]"
+              : isInfoRequested
+              ? "bg-amber-50 border-amber-300 text-amber-900"
               : "bg-[#E7F5FE] border-[#22A2EA]/30 text-[#162B4C]"
           }`}
         >
-          {isRejected ? (
-            <AlertTriangle className="w-5 h-5 text-[#F42902] shrink-0 mt-0.5" />
+          {isRejected || isInfoRequested ? (
+            <AlertTriangle
+              className={`w-5 h-5 shrink-0 mt-0.5 ${
+                isRejected ? "text-[#F42902]" : "text-amber-600"
+              }`}
+            />
           ) : (
             <Clock className="w-5 h-5 text-[#22A2EA] shrink-0 mt-0.5" />
           )}
@@ -74,16 +83,30 @@ export default async function PendingApprovalPage({
             <p className="font-bold text-sm">
               {isRejected
                 ? "Application Not Approved"
+                : isInfoRequested
+                ? "Additional Information Requested"
+                : isUnderReview
+                ? "Application Under Review"
                 : "Pending Platform Admin Approval"}
             </p>
             <p className="leading-relaxed opacity-90">
               {isRejected
                 ? application?.rejectionReason ||
                   "Your company registration was rejected."
+                : isInfoRequested
+                ? "Our Platform Admin team needs additional clarification or documents before approving your registration."
+                : isUnderReview
+                ? "A Platform Administrator is actively reviewing your company registration details and submitted documents."
                 : "Your company registration is currently under review. Dashboard access is restricted until a Platform Administrator approves your organization."}
             </p>
           </div>
         </div>
+
+        {isInfoRequested && application?.infoRequestedMessage && (
+          <ApplicationResponseForm
+            infoRequestedMessage={application.infoRequestedMessage}
+          />
+        )}
 
         {application && (
           <div className="rounded-xl border border-[#E2E5EF] bg-[#F8FAFC] p-4 space-y-2.5 text-xs">

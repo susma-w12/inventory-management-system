@@ -6,9 +6,11 @@ import { getApplicationsBucket } from "@/lib/security/application-storage";
 
 interface StoredDocumentItem {
   label?: string;
+  docType?: string;
   fileName?: string;
   storagePath?: string;
   contentType?: string;
+  mimeType?: string;
   sizeBytes?: number;
 }
 
@@ -69,7 +71,7 @@ export async function GET(
       signedUrl: data.signedUrl,
       expiresIn: 300,
       fileName: matched.fileName || "document",
-      contentType: matched.contentType || null,
+      contentType: matched.contentType || matched.mimeType || null,
     });
   }
 
@@ -82,10 +84,10 @@ export async function GET(
           .createSignedUrl(doc.storagePath!, 300);
 
         return {
-          label: doc.label || "Document",
+          label: doc.label || doc.docType || "Document",
           fileName: doc.fileName || "document",
           storagePath: doc.storagePath!,
-          contentType: doc.contentType || null,
+          contentType: doc.contentType || doc.mimeType || null,
           sizeBytes: doc.sizeBytes || null,
           signedUrl: data?.signedUrl || null,
         };

@@ -20,6 +20,7 @@ import {
   RoleBadge,
   UserStatusBadge,
 } from "./StatusBadge";
+import { TablePagination } from "./TablePagination";
 
 export interface SerializedCompany {
   id: string;
@@ -34,6 +35,12 @@ export interface SerializedCompany {
   status: string;
   createdAt: string;
   totalUsers: number;
+  operationalSummary: {
+    warehouses: number;
+    products: number;
+    retailerOrders: number;
+    invoices: number;
+  };
   admins: {
     id: string;
     firstName: string;
@@ -64,6 +71,8 @@ export function CompaniesClient({
     useState<SerializedCompany[]>(initialCompanies);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -92,10 +101,23 @@ export function CompaniesClient({
     });
   }, [companies, statusFilter, searchQuery]);
 
+  const paginated = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, page]);
+
   async function handleStatusUpdate(
     companyId: string,
     nextStatus: "ACTIVE" | "SUSPENDED"
   ) {
+    if (nextStatus === "SUSPENDED" && !reason.trim()) {
+      setFeedback({
+        type: "error",
+        text: "A reason is required before suspending a company.",
+      });
+      return;
+    }
+
     setUpdatingId(companyId);
     setFeedback(null);
     try {
@@ -154,7 +176,10 @@ export function CompaniesClient({
               <button
                 key={st}
                 type="button"
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setStatusFilter(st);
+                  setPage(1);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   statusFilter === st
                     ? "bg-[#162B4C] text-white"
@@ -172,7 +197,10 @@ export function CompaniesClient({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search company, code, PAN/VAT, or city..."
             className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30 focus:border-[#22A2EA]"
           />
@@ -198,6 +226,7 @@ export function CompaniesClient({
             No registered companies found.
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -213,7 +242,7 @@ export function CompaniesClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filtered.map((company) => (
+                {paginated.map((company) => (
                   <tr
                     key={company.id}
                     className="hover:bg-slate-50/80 transition-colors"
@@ -264,6 +293,13 @@ export function CompaniesClient({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+          />
+          </>
         )}
       </div>
 
@@ -325,6 +361,34 @@ export function CompaniesClient({
                       .filter(Boolean)
                       .join(", ") || "N/A"}
                   </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Operational Summary */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <div className="text-[11px] text-slate-400">Warehouses</div>
+                <div className="text-base font-bold text-slate-900 mt-0.5">
+                  {selectedCompany.operationalSummary.warehouses}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <div className="text-[11px] text-slate-400">Products</div>
+                <div className="text-base font-bold text-slate-900 mt-0.5">
+                  {selectedCompany.operationalSummary.products}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <div className="text-[11px] text-slate-400">Retailer Orders</div>
+                <div className="text-base font-bold text-slate-900 mt-0.5">
+                  {selectedCompany.operationalSummary.retailerOrders}
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <div className="text-[11px] text-slate-400">Invoices</div>
+                <div className="text-base font-bold text-slate-900 mt-0.5">
+                  {selectedCompany.operationalSummary.invoices}
                 </div>
               </div>
             </div>
@@ -413,7 +477,10 @@ export function CompaniesClient({
             <div className="border-t border-slate-200 pt-4 space-y-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Status Change Reason (optional)
+                  Status Change Reason{" "}
+                  {selectedCompany.status === "ACTIVE"
+                    ? "(mandatory for suspension)"
+                    : "(optional)"}
                 </label>
                 <input
                   type="text"

@@ -8,8 +8,7 @@ export default async function PlatformAdminDashboardPage() {
   const [
     totalCompanies,
     pendingApplications,
-    approvedCompanies,
-    rejectedApplications,
+    activeCompanies,
     totalDistributors,
     recentApplications,
     recentLogs,
@@ -25,12 +24,6 @@ export default async function PlatformAdminDashboardPage() {
     }),
     prisma.organization.count({
       where: { type: "COMPANY", status: "ACTIVE" },
-    }),
-    prisma.organizationApplication.count({
-      where: {
-        applicationType: "COMPANY_REGISTRATION",
-        status: "REJECTED",
-      },
     }),
     prisma.organization.count({
       where: { type: "DISTRIBUTOR" },
@@ -65,8 +58,7 @@ export default async function PlatformAdminDashboardPage() {
       metrics={{
         totalCompanies,
         pendingApplications,
-        approvedCompanies,
-        rejectedApplications,
+        activeCompanies,
         totalDistributors,
       }}
       recentApplications={recentApplications.map((app) => ({

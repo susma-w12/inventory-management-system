@@ -20,6 +20,7 @@ import {
   RoleBadge,
   UserStatusBadge,
 } from "./StatusBadge";
+import { TablePagination } from "./TablePagination";
 
 export interface SerializedDistributor {
   id: string;
@@ -64,6 +65,8 @@ export function DistributorsClient({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [companyFilter, setCompanyFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -97,10 +100,23 @@ export function DistributorsClient({
     });
   }, [distributors, statusFilter, companyFilter, searchQuery]);
 
+  const paginated = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, page]);
+
   async function handleStatusUpdate(
     distributorId: string,
     nextStatus: "ACTIVE" | "SUSPENDED"
   ) {
+    if (nextStatus === "SUSPENDED" && !reason.trim()) {
+      setFeedback({
+        type: "error",
+        text: "A reason is required before suspending a distributor.",
+      });
+      return;
+    }
+
     setUpdatingId(distributorId);
     setFeedback(null);
     try {
@@ -158,7 +174,10 @@ export function DistributorsClient({
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={companyFilter}
-            onChange={(e) => setCompanyFilter(e.target.value)}
+            onChange={(e) => {
+              setCompanyFilter(e.target.value);
+              setPage(1);
+            }}
             aria-label="Filter by associated company"
             className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30"
           >
@@ -172,7 +191,10 @@ export function DistributorsClient({
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             aria-label="Filter by distributor status"
             className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30"
           >
@@ -189,7 +211,10 @@ export function DistributorsClient({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search distributor, code, city, or company..."
             className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30 focus:border-[#22A2EA]"
           />
@@ -215,6 +240,7 @@ export function DistributorsClient({
             No distributors match your current filter.
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -229,7 +255,7 @@ export function DistributorsClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filtered.map((dist) => (
+                {paginated.map((dist) => (
                   <tr
                     key={dist.id}
                     className="hover:bg-slate-50/80 transition-colors"
@@ -287,6 +313,13 @@ export function DistributorsClient({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+          />
+          </>
         )}
       </div>
 
@@ -432,7 +465,10 @@ export function DistributorsClient({
             <div className="border-t border-slate-200 pt-4 space-y-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Status Change Reason (optional)
+                  Status Change Reason{" "}
+                  {selectedDistributor.status === "ACTIVE"
+                    ? "(mandatory for suspension)"
+                    : "(optional)"}
                 </label>
                 <input
                   type="text"

@@ -6,12 +6,20 @@ import { Topbar } from "@/components/layout/Topbar";
 import { PlatformAdminSidebar } from "./PlatformAdminSidebar";
 import { cn } from "@/lib/utils";
 
-function PlatformAdminShellInner({ children }: { children: React.ReactNode }) {
+function PlatformAdminShellInner({
+  children,
+  pendingApplicationsCount = 0,
+}: {
+  children: React.ReactNode;
+  pendingApplicationsCount?: number;
+}) {
   const { isCollapsed } = useSidebar();
 
   return (
     <div className="min-h-screen bg-[#F0F1F9] flex flex-col antialiased text-[#162B4C]">
-      <PlatformAdminSidebar />
+      <PlatformAdminSidebar
+        pendingApplicationsCount={pendingApplicationsCount}
+      />
 
       <div
         className={cn(
@@ -29,10 +37,20 @@ function PlatformAdminShellInner({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PlatformAdminShell({ children }: { children: React.ReactNode }) {
+export function PlatformAdminShell({
+  children,
+  pendingApplicationsCount = 0,
+}: {
+  children: React.ReactNode;
+  pendingApplicationsCount?: number;
+}) {
   return (
     <SidebarProvider>
-      <PlatformAdminShellInner>{children}</PlatformAdminShellInner>
+      <PlatformAdminShellInner
+        pendingApplicationsCount={pendingApplicationsCount}
+      >
+        {children}
+      </PlatformAdminShellInner>
     </SidebarProvider>
   );
 }

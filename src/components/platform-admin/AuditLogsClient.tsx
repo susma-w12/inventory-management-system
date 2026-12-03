@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Search, Eye, ScrollText } from "lucide-react";
+import { Search, Eye, ScrollText, Download, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -20,11 +20,24 @@ export interface SerializedAuditLog {
   createdAt: string;
 }
 
+function escapeCsvField(value: unknown): string {
+  const str = value == null ? "" : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export function AuditLogsClient({
   initialLogs,
+  initialHasMore = false,
 }: {
   initialLogs: SerializedAuditLog[];
+  initialHasMore?: boolean;
 }) {
+  const [logs, setLogs] = useState<SerializedAuditLog[]>(initialLogs);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [actionFilter, setActionFilter] = useState("ALL");
   const [entityFilter, setEntityFilter] = useState("ALL");
   const [actorQuery, setActorQuery] = useState("");
@@ -33,13 +46,13 @@ export function AuditLogsClient({
   const [selectedLog, setSelectedLog] = useState<SerializedAuditLog | null>(null);
 
   const actions = useMemo(
-    () => Array.from(new Set(initialLogs.map((l) => l.action))).sort(),
-    [initialLogs]
+    () => Array.from(new Set(logs.map((l) => l.action))).sort(),
+    [logs]
   );
 
   const entityTypes = useMemo(
-    () => Array.from(new Set(initialLogs.map((l) => l.entityType))).sort(),
-    [initialLogs]
+    () => Array.from(new Set(logs.map((l) => l.entityType))).sort(),
+    [logs]
   );
 
   const filtered = useMemo(() => {
@@ -47,7 +60,7 @@ export function AuditLogsClient({
     const fromTime = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
     const toTime = toDate ? new Date(`${toDate}T23:59:59`).getTime() : null;
 
-    return initialLogs.filter((log) => {
+    return logs.filter((log) => {
       if (actionFilter !== "ALL" && log.action !== actionFilter) return false;
       if (entityFilter !== "ALL" && log.entityType !== entityFilter) return false;
 
@@ -67,17 +80,87 @@ export function AuditLogsClient({
 
       return true;
     });
-  }, [initialLogs, actionFilter, entityFilter, actorQuery, fromDate, toDate]);
+  }, [logs, actionFilter, entityFilter, actorQuery, fromDate, toDate]);
+
+  async function handleLoadMore() {
+    setLoadingMore(true);
+    try {
+      const res = await fetch(
+        `/api/platform-admin/audit-logs?skip=${logs.length}&take=250`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.logs)) {
+        setLogs((prev) => [...prev, ...data.logs]);
+        setHasMore(Boolean(data.hasMore));
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  function handleExportCsv() {
+    const headers = [
+      "Timestamp",
+      "Actor Name",
+      "Actor Email",
+      "Action",
+      "Entity Type",
+      "Entity ID",
+      "Organization",
+      "IP Address",
+      "Metadata",
+    ];
+    const lines = [
+      headers.join(","),
+      ...filtered.map((log) =>
+        [
+          escapeCsvField(log.createdAt),
+          escapeCsvField(log.actorName),
+          escapeCsvField(log.actorEmail ?? ""),
+          escapeCsvField(log.action),
+          escapeCsvField(log.entityType),
+          escapeCsvField(log.entityId),
+          escapeCsvField(log.organizationName ?? ""),
+          escapeCsvField(log.ipAddress ?? ""),
+          escapeCsvField(JSON.stringify(log.metadata ?? {})),
+        ].join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nexora-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-          Audit Logs
-        </h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Read-only activity history of platform administration actions and entity state changes.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+            Audit Logs
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Read-only activity history of platform administration actions and entity state changes.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={filtered.length === 0}
+          onClick={handleExportCsv}
+          className="h-8 text-xs self-start sm:self-auto"
+        >
+          <Download className="w-3.5 h-3.5 mr-1.5" />
+          Export CSV ({filtered.length})
+        </Button>
       </div>
 
       {/* Filters */}
@@ -209,6 +292,23 @@ export function AuditLogsClient({
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {hasMore && (
+          <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between text-xs text-slate-500">
+            <span>Loaded {logs.length} audit entries</span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loadingMore}
+              onClick={handleLoadMore}
+              className="h-7 px-3 text-xs"
+            >
+              {loadingMore && (
+                <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+              )}
+              Load Older Logs
+            </Button>
           </div>
         )}
       </div>

@@ -4,9 +4,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthUser } from "@/components/auth/AuthUserContext";
-import { ROLE_LABELS } from "@/lib/auth/roles";
+import { getRoleLabel } from "@/lib/auth/roles";
 import {
-  Search,
   Bell,
   ChevronDown,
   AlertTriangle,
@@ -18,8 +17,6 @@ import {
   LogOut,
   Building2,
   FileText,
-  Keyboard,
-  X,
   Boxes,
   Store,
 } from "lucide-react";
@@ -43,7 +40,7 @@ export function Topbar() {
     ? "ramesh@kathmandusuppliers.com.np"
     : "susma.syangdan@himalayanfmcg.com.np";
   const displayRole = authUser
-    ? authUser.organization?.name || ROLE_LABELS[authUser.role]
+    ? authUser.organization?.name || getRoleLabel(authUser.role)
     : isDistributor
     ? "Kathmandu Suppliers"
     : "Principal Admin";
@@ -65,13 +62,10 @@ export function Topbar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showHelpMenu, setShowHelpMenu] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   const notificationsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -94,24 +88,10 @@ export function Topbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Keyboard shortcut Ctrl+K / Cmd+K to focus search
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        if (searchInputRef.current) {
-          searchInputRef.current.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
   return (
     <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#FCFBFD] border-b border-[#E2E5EF] px-4 sm:px-6 lg:px-8 flex items-center justify-between select-none">
-      {/* LEFT: Mobile Menu Drawer Trigger & Integrated Sophisticated Search */}
-      <div className="flex items-center gap-3 flex-1 max-w-xl">
+      {/* LEFT: Mobile Menu Drawer Trigger */}
+      <div className="flex items-center gap-3">
         {/* Mobile Hamburger Drawer Trigger (only visible on mobile/tablet) */}
         <button
           type="button"
@@ -121,32 +101,10 @@ export function Topbar() {
         >
           <Menu className="w-4 h-4" />
         </button>
-
-        {/* Sophisticated Enterprise Search Bar */}
-        <div className="relative w-full hidden sm:block">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#64748B]" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products, SKUs, consignments, orders, batches..."
-            className="w-full h-9 pl-9 pr-4 text-xs bg-[#F0F1F9]/80 border border-[#E2E5EF] rounded-lg text-[#162B4C] placeholder-[#64748B] focus:outline-none focus:border-[#22A2EA] focus:bg-[#FCFBFD] focus:ring-2 focus:ring-[#22A2EA]/15 transition-all font-normal"
-          />
-        </div>
       </div>
 
       {/* RIGHT: Actions & User Account */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* Mobile Search Toggle Button */}
-        <button
-          type="button"
-          onClick={() => setIsMobileSearchOpen(!isMobileSearchOpen)}
-          className="sm:hidden p-2 rounded-lg text-[#162B4C] hover:bg-[#F0F1F9] transition-colors"
-          aria-label="Search"
-        >
-          <Search className="w-4 h-4" />
-        </button>
 
         {/* Help & Support Button */}
         <div className="relative" ref={helpRef}>
@@ -183,20 +141,6 @@ export function Topbar() {
                   <FileText className="w-4 h-4 text-[#22A2EA]" />
                   <span>TRD &amp; User Guide</span>
                 </a>
-                <div className="p-2 rounded-lg bg-[#F0F1F9] text-[11px] text-[#64748B] space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[#162B4C] font-semibold">
-                      <Keyboard className="w-3.5 h-3.5 text-[#22A2EA]" />
-                      Shortcuts
-                    </span>
-                  </div>
-                  <div className="flex justify-between pt-1">
-                    <span>Quick Search:</span>
-                    <kbd className="font-mono bg-white px-1.5 py-0.2 rounded border border-[#E2E5EF]">
-                      Ctrl + K
-                    </kbd>
-                  </div>
-                </div>
               </div>
             </div>
           )}
@@ -334,56 +278,58 @@ export function Topbar() {
                 <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#45C70A] font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#45C70A]" />
                   {authUser
-                    ? `Active Session • ${ROLE_LABELS[authUser.role]}`
+                    ? `Active Session • ${getRoleLabel(authUser.role)}`
                     : isDistributor
                     ? "Active Session • Teku Godown (WH-DWH-01)"
                     : "Active Session • Principal Admin"}
                 </div>
               </div>
 
-              <div className="py-1">
-                {isDistributor ? (
-                  <>
-                    <Link
-                      href="/distributor/inventory"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
-                    >
-                      <Boxes className="w-3.5 h-3.5 text-[#64748B]" />
-                      Teku Godown Inventory
-                    </Link>
-                    <Link
-                      href="/distributor/retailers"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
-                    >
-                      <Store className="w-3.5 h-3.5 text-[#64748B]" />
-                      Local Retailer Registry
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      href="/company-admin/settings"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5 text-[#64748B]" />
-                      ERP Preferences &amp; Tax Rules
-                    </Link>
-                    <Link
-                      href="/company-admin/warehouses"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
-                    >
-                      <Building2 className="w-3.5 h-3.5 text-[#64748B]" />
-                      Manage Warehouse Nodes
-                    </Link>
-                  </>
-                )}
-              </div>
+              {authUser?.role !== "PLATFORM_ADMIN" && (
+                <div className="py-1 border-b border-[#E2E5EF]">
+                  {isDistributor ? (
+                    <>
+                      <Link
+                        href="/distributor/inventory"
+                        onClick={() => setShowProfileMenu(false)}
+                        className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
+                      >
+                        <Boxes className="w-3.5 h-3.5 text-[#64748B]" />
+                        Teku Godown Inventory
+                      </Link>
+                      <Link
+                        href="/distributor/retailers"
+                        onClick={() => setShowProfileMenu(false)}
+                        className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
+                      >
+                        <Store className="w-3.5 h-3.5 text-[#64748B]" />
+                        Local Retailer Registry
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        href="/company-admin/settings"
+                        onClick={() => setShowProfileMenu(false)}
+                        className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#64748B]" />
+                        ERP Preferences &amp; Tax Rules
+                      </Link>
+                      <Link
+                        href="/company-admin/warehouses"
+                        onClick={() => setShowProfileMenu(false)}
+                        className="w-full text-left px-3.5 py-2 hover:bg-[#F0F1F9] flex items-center gap-2.5 text-[#162B4C] font-medium transition-colors"
+                      >
+                        <Building2 className="w-3.5 h-3.5 text-[#64748B]" />
+                        Manage Warehouse Nodes
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
 
-              <div className="border-t border-[#E2E5EF] pt-1 mt-1">
+              <div className="pt-1">
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -397,30 +343,6 @@ export function Topbar() {
           )}
         </div>
       </div>
-
-      {/* Mobile Search Popover Overlay */}
-      {isMobileSearchOpen && (
-        <div className="absolute inset-x-0 top-14 bg-[#FCFBFD] border-b border-[#E2E5EF] p-3 shadow-md sm:hidden z-30 animate-in fade-in slide-in-from-top-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#64748B]" />
-            <input
-              type="text"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search products, SKUs, consignments..."
-              className="w-full pl-9 pr-8 py-2 text-xs bg-[#F0F1F9] border border-[#E2E5EF] rounded-lg text-[#162B4C] placeholder-[#64748B] focus:outline-none focus:border-[#22A2EA]"
-            />
-            <button
-              type="button"
-              onClick={() => setIsMobileSearchOpen(false)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] p-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
     </header>
   );
 }

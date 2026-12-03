@@ -54,12 +54,8 @@ export function RoleBadge({ role }: { role: string }) {
       return <Badge variant="purple">PLATFORM ADMIN</Badge>;
     case "COMPANY_ADMIN":
       return <Badge variant="info">COMPANY ADMIN</Badge>;
-    case "COMPANY_EMPLOYEE":
-      return <Badge variant="secondary">COMPANY EMPLOYEE</Badge>;
     case "DISTRIBUTOR_ADMIN":
       return <Badge variant="outline">DISTRIBUTOR ADMIN</Badge>;
-    case "DISTRIBUTOR_EMPLOYEE":
-      return <Badge variant="neutral">DISTRIBUTOR EMPLOYEE</Badge>;
     case "SALESMAN":
       return <Badge variant="warning">SALESMAN</Badge>;
     default:

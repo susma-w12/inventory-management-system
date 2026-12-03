@@ -25,6 +25,16 @@ export async function PATCH(
       );
     }
 
+    if (
+      (nextStatus === "SUSPENDED" || nextStatus === "INACTIVE") &&
+      !reason
+    ) {
+      return NextResponse.json(
+        { error: "A reason is required when suspending or deactivating an organization." },
+        { status: 400 }
+      );
+    }
+
     const org = await prisma.organization.findUnique({
       where: { id },
       select: { id: true, name: true, code: true, type: true, status: true },

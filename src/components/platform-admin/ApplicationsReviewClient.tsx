@@ -13,6 +13,11 @@ import {
   Building2,
   UserCheck,
   ExternalLink,
+  AlertTriangle,
+  Clock,
+  MessageSquareMore,
+  ShieldCheck,
+  ShieldAlert,
 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/button";
@@ -20,9 +25,11 @@ import { ApplicationStatusBadge } from "./StatusBadge";
 
 export interface ApplicationDocumentItem {
   label?: string;
+  docType?: string;
   fileName?: string;
   storagePath?: string;
   contentType?: string;
+  mimeType?: string;
   sizeBytes?: number;
 }
 
@@ -42,21 +49,37 @@ export interface SerializedApplication {
   reviewedByName: string | null;
   reviewNotes: string | null;
   rejectionReason: string | null;
+  infoRequestedMessage: string | null;
+  emailVerified: boolean | null;
+  duplicateWarnings: string[];
   documentsJson: {
     documents?: ApplicationDocumentItem[];
     companyMetadata?: {
+      registrationNumber?: string;
       companyEmail?: string;
       companyPhone?: string;
       currency?: string;
       timezone?: string;
     };
+    contactPerson?: {
+      name?: string;
+      phone?: string;
+      email?: string;
+    };
     adminAccount?: {
+      supabaseUserId?: string;
       firstName?: string;
       lastName?: string;
       email?: string;
       phone?: string;
       employeeCode?: string | null;
     };
+    applicantResponses?: Array<{
+      requestedPrompt?: string | null;
+      responseMessage?: string;
+      attachedFileNames?: string[];
+      respondedAt?: string;
+    }>;
   } | null;
 }
 
@@ -67,15 +90,17 @@ const APPROVED_STATUSES = new Set(["APPROVED", "ACTIVATED"]);
 
 export function ApplicationsReviewClient({
   initialApplications,
+  initialSelectedId = null,
 }: {
   initialApplications: SerializedApplication[];
+  initialSelectedId?: string | null;
 }) {
   const router = useRouter();
   const [applications, setApplications] =
     useState<SerializedApplication[]>(initialApplications);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
 
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -134,10 +159,19 @@ export function ApplicationsReviewClient({
     });
   }, [applications, statusFilter, searchQuery]);
 
-  async function handleReview(id: string, action: "APPROVE" | "REJECT") {
+  async function handleReview(
+    id: string,
+    action: "APPROVE" | "REJECT" | "MARK_UNDER_REVIEW" | "REQUEST_INFO"
+  ) {
     const notes = (notesById[id] || "").trim();
     if (action === "REJECT" && !notes) {
       setErrorMsg("A rejection reason is mandatory before rejecting an application.");
+      return;
+    }
+    if (action === "REQUEST_INFO" && !notes) {
+      setErrorMsg(
+        "Please enter a message explaining what additional information is required."
+      );
       return;
     }
 
@@ -166,8 +200,15 @@ export function ApplicationsReviewClient({
                 ...app,
                 status: data.status,
                 reviewedAt: nowIso,
-                reviewNotes: action === "APPROVE" ? notes || "Approved by Platform Admin." : app.reviewNotes,
+                reviewNotes:
+                  action === "APPROVE"
+                    ? notes || "Approved by Platform Admin."
+                    : action === "MARK_UNDER_REVIEW" && notes
+                    ? notes
+                    : app.reviewNotes,
                 rejectionReason: action === "REJECT" ? notes : app.rejectionReason,
+                infoRequestedMessage:
+                  action === "REQUEST_INFO" ? notes : app.infoRequestedMessage,
               }
             : app
         )
@@ -176,7 +217,11 @@ export function ApplicationsReviewClient({
       setSuccessMsg(
         action === "APPROVE"
           ? "Company application approved and tenant activated."
-          : "Company application rejected and applicant notified."
+          : action === "REJECT"
+          ? "Company application rejected and applicant notified."
+          : action === "REQUEST_INFO"
+          ? "Additional information request sent to the applicant."
+          : "Application marked as Under Review."
       );
       router.refresh();
     } catch {
@@ -222,7 +267,8 @@ export function ApplicationsReviewClient({
         setPreviewDoc({
           fileName: data.fileName || doc.fileName || "Document",
           signedUrl: data.signedUrl,
-          contentType: data.contentType || doc.contentType || null,
+          contentType:
+            data.contentType || doc.contentType || doc.mimeType || null,
         });
       }
     } catch {
@@ -400,14 +446,40 @@ export function ApplicationsReviewClient({
         {selectedApp && (
           <div className="space-y-6 text-xs">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-slate-500 font-medium">Current Status:</span>
                 <ApplicationStatusBadge status={selectedApp.status} />
+                {selectedApp.emailVerified === true && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <ShieldCheck className="w-3 h-3" />
+                    Email Verified
+                  </span>
+                )}
+                {selectedApp.emailVerified === false && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                    <ShieldAlert className="w-3 h-3" />
+                    Email Unverified
+                  </span>
+                )}
               </div>
               <span className="text-[11px] text-slate-400 font-mono">
                 ID: {selectedApp.id.slice(0, 8)}
               </span>
             </div>
+
+            {selectedApp.duplicateWarnings.length > 0 && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3.5 space-y-1 text-amber-900">
+                <div className="flex items-center gap-1.5 font-semibold text-xs">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  Duplicate / Verification Warnings
+                </div>
+                <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
+                  {selectedApp.duplicateWarnings.map((warning, i) => (
+                    <li key={i}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Organization & Applicant Grids */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -429,6 +501,14 @@ export function ApplicationsReviewClient({
                       {selectedApp.panVat || "N/A"}
                     </dd>
                   </div>
+                  {selectedApp.documentsJson?.companyMetadata?.registrationNumber && (
+                    <div>
+                      <dt className="inline text-slate-400">Reg. Number: </dt>
+                      <dd className="inline font-medium text-slate-800">
+                        {selectedApp.documentsJson.companyMetadata.registrationNumber}
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt className="inline text-slate-400">Address: </dt>
                     <dd className="inline">
@@ -482,6 +562,25 @@ export function ApplicationsReviewClient({
                       </dd>
                     </div>
                   )}
+                  {selectedApp.documentsJson?.contactPerson &&
+                    (selectedApp.documentsJson.contactPerson.name ||
+                      selectedApp.documentsJson.contactPerson.phone ||
+                      selectedApp.documentsJson.contactPerson.email) && (
+                      <div className="pt-1.5 mt-1.5 border-t border-slate-200/80">
+                        <div className="text-[11px] font-semibold text-slate-500">
+                          Contact Person
+                        </div>
+                        <div>
+                          {[
+                            selectedApp.documentsJson.contactPerson.name,
+                            selectedApp.documentsJson.contactPerson.phone,
+                            selectedApp.documentsJson.contactPerson.email,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </div>
+                      </div>
+                    )}
                 </dl>
               </div>
             </div>
@@ -506,7 +605,7 @@ export function ApplicationsReviewClient({
                         <FileText className="w-4 h-4 text-[#22A2EA] shrink-0" />
                         <div className="min-w-0">
                           <div className="font-medium text-slate-800 truncate">
-                            {doc.label || doc.fileName || "Document"}
+                            {doc.label || doc.docType || doc.fileName || "Document"}
                           </div>
                           <div className="text-[11px] text-slate-400 truncate">
                             {doc.fileName}
@@ -598,11 +697,13 @@ export function ApplicationsReviewClient({
               )}
             </div>
 
-            {/* Review History */}
+            {/* Review History & Info Requests */}
             {(selectedApp.reviewedAt ||
               selectedApp.reviewNotes ||
-              selectedApp.rejectionReason) && (
-              <div className="rounded-lg border border-slate-200 p-4 space-y-1.5 bg-slate-50">
+              selectedApp.rejectionReason ||
+              selectedApp.infoRequestedMessage ||
+              (selectedApp.documentsJson?.applicantResponses?.length ?? 0) > 0) && (
+              <div className="rounded-lg border border-slate-200 p-4 space-y-2 bg-slate-50">
                 <div className="font-semibold text-slate-900">
                   Review History
                 </div>
@@ -615,9 +716,34 @@ export function ApplicationsReviewClient({
                       : ""}
                   </p>
                 )}
+                {selectedApp.infoRequestedMessage && (
+                  <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 whitespace-pre-wrap">
+                    <span className="font-medium">Info Requested: </span>
+                    {selectedApp.infoRequestedMessage}
+                  </p>
+                )}
+                {selectedApp.documentsJson?.applicantResponses?.map((resp, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white border border-slate-200 rounded p-2.5 space-y-1 text-slate-700"
+                  >
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      Applicant Response{" "}
+                      {resp.respondedAt
+                        ? `(${new Date(resp.respondedAt).toLocaleString()})`
+                        : ""}
+                    </div>
+                    <p className="whitespace-pre-wrap">{resp.responseMessage}</p>
+                    {resp.attachedFileNames && resp.attachedFileNames.length > 0 && (
+                      <p className="text-[11px] text-slate-500">
+                        Attached: {resp.attachedFileNames.join(", ")}
+                      </p>
+                    )}
+                  </div>
+                ))}
                 {selectedApp.reviewNotes && (
                   <p className="text-slate-700">
-                    <span className="font-medium">Approval Notes: </span>
+                    <span className="font-medium">Notes: </span>
                     {selectedApp.reviewNotes}
                   </p>
                 )}
@@ -635,7 +761,7 @@ export function ApplicationsReviewClient({
               <div className="border-t border-slate-200 pt-4 space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Review Notes / Mandatory Rejection Reason
+                    Review Notes / Info Request / Mandatory Rejection Reason
                   </label>
                   <textarea
                     rows={3}
@@ -646,12 +772,37 @@ export function ApplicationsReviewClient({
                         [selectedApp.id]: e.target.value,
                       }))
                     }
-                    placeholder="Optional notes for approval, or mandatory reason for rejection..."
+                    placeholder="Optional notes for approval, or mandatory message/reason when requesting info or rejecting..."
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30 focus:border-[#22A2EA]"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-2">
+                  {selectedApp.status === "SUBMITTED" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={submittingId === selectedApp.id}
+                      onClick={() =>
+                        handleReview(selectedApp.id, "MARK_UNDER_REVIEW")
+                      }
+                    >
+                      <Clock className="w-3.5 h-3.5 mr-1" />
+                      Mark Under Review
+                    </Button>
+                  )}
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={submittingId === selectedApp.id}
+                    onClick={() => handleReview(selectedApp.id, "REQUEST_INFO")}
+                    className="border-amber-300 text-amber-800 hover:bg-amber-50"
+                  >
+                    <MessageSquareMore className="w-3.5 h-3.5 mr-1" />
+                    Request Info
+                  </Button>
+
                   <Button
                     variant="destructive"
                     size="sm"

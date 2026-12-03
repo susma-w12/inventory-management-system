@@ -16,7 +16,7 @@ export default async function CompanyAdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await requireAuth(["COMPANY_ADMIN", "COMPANY_EMPLOYEE"]);
+  const user = await requireAuth(["COMPANY_ADMIN"]);
 
   return (
     <AuthUserProvider user={user}>

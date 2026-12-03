@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 
 interface RecordAuditLogParams {
-  actorUserId: string;
+  actorUserId?: string | null;
   organizationId?: string | null;
   action: string;
   entityType: string;

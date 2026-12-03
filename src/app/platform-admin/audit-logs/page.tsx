@@ -8,9 +8,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function PlatformAdminAuditLogsPage() {
-  const logs = await prisma.auditLog.findMany({
+  const rows = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },
-    take: 250,
+    take: 251,
     include: {
       actorUser: {
         select: { firstName: true, lastName: true, email: true },
@@ -21,7 +21,8 @@ export default async function PlatformAdminAuditLogsPage() {
     },
   });
 
-  const serialized: SerializedAuditLog[] = logs.map((log) => ({
+  const hasMore = rows.length > 250;
+  const serialized: SerializedAuditLog[] = rows.slice(0, 250).map((log) => ({
     id: log.id,
     action: log.action,
     entityType: log.entityType,
@@ -37,5 +38,5 @@ export default async function PlatformAdminAuditLogsPage() {
     createdAt: log.createdAt.toISOString(),
   }));
 
-  return <AuditLogsClient initialLogs={serialized} />;
+  return <AuditLogsClient initialLogs={serialized} initialHasMore={hasMore} />;
 }

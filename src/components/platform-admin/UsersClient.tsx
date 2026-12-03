@@ -11,10 +11,12 @@ import {
   Ban,
   Loader2,
   ShieldAlert,
+  KeyRound,
 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/button";
 import { RoleBadge, UserStatusBadge } from "./StatusBadge";
+import { TablePagination } from "./TablePagination";
 
 export interface SerializedUser {
   id: string;
@@ -37,9 +39,7 @@ const ROLE_OPTIONS = [
   "ALL",
   "PLATFORM_ADMIN",
   "COMPANY_ADMIN",
-  "COMPANY_EMPLOYEE",
   "DISTRIBUTOR_ADMIN",
-  "DISTRIBUTOR_EMPLOYEE",
   "SALESMAN",
 ];
 
@@ -58,8 +58,11 @@ export function UsersClient({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
   const [reason, setReason] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [resettingId, setResettingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "error" | "success";
     text: string;
@@ -85,10 +88,56 @@ export function UsersClient({
     });
   }, [users, roleFilter, statusFilter, searchQuery]);
 
+  const paginated = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, page]);
+
+  async function handleSendPasswordReset(userId: string, email: string) {
+    setResettingId(userId);
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/platform-admin/users/${userId}/reset-password`,
+        { method: "POST" }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: data.error || "Failed to send password reset email.",
+        });
+        return;
+      }
+      setFeedback({
+        type: "success",
+        text: data.skipped
+          ? `Password reset link generated for ${email}, but RESEND_API_KEY is not configured.`
+          : `Password reset email sent to ${email}.`,
+      });
+      router.refresh();
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Network error while sending password reset email.",
+      });
+    } finally {
+      setResettingId(null);
+    }
+  }
+
   async function handleStatusUpdate(
     userId: string,
     nextStatus: "ACTIVE" | "DISABLED"
   ) {
+    if (nextStatus === "DISABLED" && !reason.trim()) {
+      setFeedback({
+        type: "error",
+        text: "A reason is required before deactivating a user account.",
+      });
+      return;
+    }
+
     setUpdatingId(userId);
     setFeedback(null);
     try {
@@ -141,7 +190,10 @@ export function UsersClient({
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setPage(1);
+            }}
             aria-label="Filter by role"
             className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30"
           >
@@ -154,7 +206,10 @@ export function UsersClient({
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             aria-label="Filter by status"
             className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30"
           >
@@ -171,7 +226,10 @@ export function UsersClient({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search by name, email, or organization..."
             className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30 focus:border-[#22A2EA]"
           />
@@ -197,6 +255,7 @@ export function UsersClient({
             No users match your current filter.
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -210,7 +269,7 @@ export function UsersClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {filtered.map((user) => (
+                {paginated.map((user) => (
                   <tr
                     key={user.id}
                     className="hover:bg-slate-50/80 transition-colors"
@@ -273,6 +332,13 @@ export function UsersClient({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+          />
+          </>
         )}
       </div>
 
@@ -361,8 +427,35 @@ export function UsersClient({
               )}
             </div>
 
-            {/* Activation Controls */}
+            {/* Activation Controls & Password Reset */}
             <div className="border-t border-slate-200 pt-4 space-y-3">
+              <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                <div>
+                  <div className="font-semibold text-slate-800">
+                    Password Recovery
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Send a Supabase password reset email to {selectedUser.email}.
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={resettingId === selectedUser.id}
+                  onClick={() =>
+                    handleSendPasswordReset(selectedUser.id, selectedUser.email)
+                  }
+                  className="h-8 text-xs shrink-0"
+                >
+                  {resettingId === selectedUser.id ? (
+                    <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+                  ) : (
+                    <KeyRound className="w-3.5 h-3.5 mr-1" />
+                  )}
+                  Send Reset Email
+                </Button>
+              </div>
+
               {selectedUser.id === currentUserId ? (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
                   <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
@@ -375,7 +468,10 @@ export function UsersClient({
                 <>
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Reason (optional)
+                      Reason{" "}
+                      {selectedUser.status === "ACTIVE"
+                        ? "(mandatory for deactivation)"
+                        : "(optional)"}
                     </label>
                     <input
                       type="text"

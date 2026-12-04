@@ -112,6 +112,11 @@ export const DISTRIBUTOR_NAV_ITEMS: NavItemConfig[] = [
     icon: Users,
   },
   {
+    label: "Warehouses",
+    href: "/distributor/warehouses",
+    icon: Warehouse,
+  },
+  {
     label: "Inventory",
     href: "/distributor/inventory",
     icon: Boxes,

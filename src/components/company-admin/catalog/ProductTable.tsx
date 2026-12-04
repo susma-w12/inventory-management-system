@@ -1,29 +1,25 @@
 "use client";
 
 import React from "react";
-import { Product, ProductVariant } from "@/types";
-import { MOCK_VARIANTS } from "@/lib/mockData";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { CatalogProductItem } from "@/lib/company-admin/catalog";
 
 interface ProductTableProps {
-  products: Product[];
-  variants?: ProductVariant[];
-  onProductClick: (product: Product) => void;
-  onEditProduct?: (product: Product) => void;
+  products: CatalogProductItem[];
+  togglingId?: string | null;
+  onProductClick: (product: CatalogProductItem) => void;
+  onEditProduct?: (product: CatalogProductItem) => void;
+  onToggleProductStatus?: (product: CatalogProductItem) => void;
 }
 
 export function ProductTable({
   products,
-  variants,
+  togglingId = null,
   onProductClick,
   onEditProduct,
+  onToggleProductStatus,
 }: ProductTableProps) {
-  const getProductVariants = (productId: string) => {
-    const list = variants || MOCK_VARIANTS;
-    return list.filter((v) => v.Product_ID === productId);
-  };
-
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
       <div className="overflow-x-auto">
@@ -43,48 +39,48 @@ export function ProductTable({
               <tr>
                 <td colSpan={6} className="py-16 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center space-y-1">
-                    <p className="text-sm font-medium text-slate-600">No products found</p>
-                    <p className="text-xs text-slate-400">Try adjusting your category filter or search query.</p>
+                    <p className="text-sm font-medium text-slate-600">
+                      No products found
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      Try adjusting your category filter or add a new product.
+                    </p>
                   </div>
                 </td>
               </tr>
             ) : (
               products.map((product) => {
-                const variants = getProductVariants(product.Product_ID);
-                const isActive = product.Status === "active";
+                const isActive = product.status === "ACTIVE";
+                const isToggling = togglingId === product.id;
 
                 return (
                   <tr
-                    key={product.Product_ID}
+                    key={product.id}
                     onClick={() => onProductClick(product)}
                     className="hover:bg-slate-50/80 cursor-pointer transition-colors"
                   >
-                    {/* Product Name (Clean text, no icon box) */}
                     <td className="py-3.5 px-4">
                       <div className="font-medium text-slate-900">
-                        {product.Name}
+                        {product.name}
                       </div>
                       <div className="text-[11px] text-slate-400 font-mono">
-                        {product.Product_ID}
+                        {product.id.slice(0, 8)}
                       </div>
                     </td>
 
-                    {/* Brand */}
                     <td className="py-3.5 px-4 font-medium text-slate-800">
-                      {product.Brand}
+                      {product.brand}
                     </td>
 
-                    {/* Category (Clean text, no pill, no icon) */}
                     <td className="py-3.5 px-4 text-slate-700 font-medium">
-                      {product.Category}
+                      {product.categoryName}
                     </td>
 
-                    {/* SKU Variants (Clean text, no pill, no icon) */}
                     <td className="py-3.5 px-4 text-slate-700 font-medium">
-                      {variants.length} {variants.length === 1 ? "Variant" : "Variants"}
+                      {product.variants.length}{" "}
+                      {product.variants.length === 1 ? "Variant" : "Variants"}
                     </td>
 
-                    {/* Status (Shadcn Badge) */}
                     <td className="py-3.5 px-4">
                       {isActive ? (
                         <Badge
@@ -98,12 +94,15 @@ export function ProductTable({
                           variant="outline"
                           className="bg-slate-50 text-slate-500 border-slate-200"
                         >
-                          Inactive
+                          {product.status === "DRAFT"
+                            ? "Draft"
+                            : product.status === "DISCONTINUED"
+                            ? "Discontinued"
+                            : "Archived"}
                         </Badge>
                       )}
                     </td>
 
-                    {/* Actions: View Variants as size="sm" outline button & Edit as size="sm" ghost button */}
                     <td
                       className="py-3.5 px-4 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
@@ -122,9 +121,30 @@ export function ProductTable({
                             type="button"
                             variant="ghost"
                             size="sm"
+                            disabled={isToggling}
                             onClick={() => onEditProduct(product)}
                           >
                             Edit
+                          </Button>
+                        )}
+                        {onToggleProductStatus && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={isToggling}
+                            onClick={() => onToggleProductStatus(product)}
+                            className={
+                              isActive
+                                ? "text-amber-700 hover:text-amber-800 hover:bg-amber-50"
+                                : "text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
+                            }
+                          >
+                            {isToggling
+                              ? "..."
+                              : isActive
+                              ? "Deactivate"
+                              : "Activate"}
                           </Button>
                         )}
                       </div>

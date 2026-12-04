@@ -11,10 +11,6 @@ export default async function RootPage() {
     redirect("/login");
   }
 
-  if (ctx.reason === "EMAIL_UNVERIFIED") {
-    redirect("/login?error=email_unverified");
-  }
-
   if (ctx.reason === "PENDING_APPROVAL" || ctx.reason === "ORG_NOT_ACTIVE") {
     redirect("/pending-approval");
   }

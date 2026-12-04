@@ -14,40 +14,15 @@ import {
   Layers,
 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
-import {
-  DistributorOrder,
-  DistributorOrderLine,
-  Distributor,
-  ProductVariant,
-  Transfer,
-  DistributorOrderStatus,
-} from "@/types";
+import type { DistributorOrderStatus } from "@/types";
+import type {
+  CompanyOrderLineWithFulfillment,
+  CompanyOrderWithDetails,
+} from "@/lib/company-admin/orders";
 import { formatNepalDate } from "@/lib/utils";
-import { MOCK_LOCATIONS } from "@/lib/mockData";
 
-export interface OrderLineWithFulfillment extends DistributorOrderLine {
-  variant?: ProductVariant;
-  unitFactor?: number;
-  caseUnit?: string;
-  baseUnit?: string;
-  orderedCases: number;
-  dispatchedQty: number; // in base units
-  dispatchedCases: number;
-  remainingQty: number; // in base units
-  remainingCases: number;
-  receivedQty: number; // in base units
-  receivedCases: number;
-}
-
-export interface OrderWithDetails extends DistributorOrder {
-  distributor?: Distributor;
-  lines: OrderLineWithFulfillment[];
-  linkedTransfers: Transfer[];
-  derivedStatus: DistributorOrderStatus;
-  totalOrderedCases: number;
-  totalDispatchedCases: number;
-  totalRemainingCases: number;
-}
+export type OrderLineWithFulfillment = CompanyOrderLineWithFulfillment;
+export type OrderWithDetails = CompanyOrderWithDetails;
 
 interface OrderDetailsSheetProps {
   order: OrderWithDetails | null;
@@ -67,10 +42,6 @@ export function OrderDetailsSheet({
   onCreateDispatch,
 }: OrderDetailsSheetProps) {
   if (!order) return null;
-
-  const getLocationName = (locationId: string) => {
-    return MOCK_LOCATIONS.find((l) => l.Location_ID === locationId)?.Name || locationId;
-  };
 
   const getDaysInTransit = (dispatchedAt: string) => {
     const diff = new Date().getTime() - new Date(dispatchedAt).getTime();
@@ -363,19 +334,19 @@ export function OrderDetailsSheet({
             <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 bg-white">
               {order.linkedTransfers.map((t) => {
                 const days = getDaysInTransit(t.Dispatched_At);
-                const fromName = getLocationName(t.From_Location_ID);
-                const toName = getLocationName(t.To_Location_ID);
+                const fromName = t.fromWarehouseName || t.From_Location_ID;
+                const toName = t.toWarehouseName || t.To_Location_ID;
 
                 return (
                   <div key={t.Transfer_ID} className="p-3.5 hover:bg-slate-50 transition-colors">
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-semibold text-slate-900">
-                          {t.Transfer_ID.toUpperCase()}
+                          {t.Reference_No}
                         </span>
                         <span className="text-slate-300">•</span>
                         <span className="font-mono text-slate-600">
-                          {t.Reference_No}
+                          {t.Transfer_ID.slice(0, 8).toUpperCase()}
                         </span>
                       </div>
 

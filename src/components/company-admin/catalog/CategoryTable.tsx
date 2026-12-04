@@ -2,14 +2,14 @@
 
 import React, { useState } from "react";
 import { Search } from "lucide-react";
-import { Category } from "@/types";
 import { formatNepalDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { CatalogCategoryItem } from "@/lib/company-admin/catalog";
 
 interface CategoryTableProps {
-  categories: Category[];
-  onEditCategory?: (category: Category) => void;
+  categories: CatalogCategoryItem[];
+  onEditCategory?: (category: CatalogCategoryItem) => void;
 }
 
 export function CategoryTable({
@@ -20,9 +20,9 @@ export function CategoryTable({
 
   const filtered = categories.filter(
     (c) =>
-      c.Name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.Code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (c.Description || "").toLowerCase().includes(searchQuery.toLowerCase())
+      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.description || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -41,7 +41,8 @@ export function CategoryTable({
         </div>
 
         <div className="text-xs text-slate-500 font-medium">
-          Showing <span className="font-semibold text-slate-900">{filtered.length}</span>{" "}
+          Showing{" "}
+          <span className="font-semibold text-slate-900">{filtered.length}</span>{" "}
           {filtered.length === 1 ? "category" : "categories"}
         </div>
       </div>
@@ -52,13 +53,25 @@ export function CategoryTable({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/75 border-b border-slate-200 text-xs font-medium text-slate-500">
-                <th className="py-3 px-4 font-semibold text-slate-600">Category Name</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Category Code</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Description</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Products Linked</th>
+                <th className="py-3 px-4 font-semibold text-slate-600">
+                  Category Name
+                </th>
+                <th className="py-3 px-4 font-semibold text-slate-600">
+                  Category Code
+                </th>
+                <th className="py-3 px-4 font-semibold text-slate-600">
+                  Description
+                </th>
+                <th className="py-3 px-4 font-semibold text-slate-600">
+                  Products Linked
+                </th>
                 <th className="py-3 px-4 font-semibold text-slate-600">Status</th>
-                <th className="py-3 px-4 font-semibold text-slate-600">Created Date</th>
-                <th className="py-3 px-4 text-right font-semibold text-slate-600">Actions</th>
+                <th className="py-3 px-4 font-semibold text-slate-600">
+                  Created Date
+                </th>
+                <th className="py-3 px-4 text-right font-semibold text-slate-600">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
@@ -66,42 +79,41 @@ export function CategoryTable({
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center space-y-1">
-                      <p className="text-sm font-medium text-slate-600">No categories found</p>
-                      <p className="text-xs text-slate-400">Try adjusting your search terms.</p>
+                      <p className="text-sm font-medium text-slate-600">
+                        No categories found
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        Try adjusting your search terms or create a category.
+                      </p>
                     </div>
                   </td>
                 </tr>
               ) : (
                 filtered.map((cat) => {
-                  const isActive = cat.Status === "active";
+                  const isActive = cat.status === "ACTIVE";
 
                   return (
                     <tr
-                      key={cat.Category_ID}
+                      key={cat.id}
                       className="hover:bg-slate-50/80 transition-colors"
                     >
-                      {/* Category Name (Clean text, no icon box) */}
                       <td className="py-3.5 px-4 font-medium text-slate-900 whitespace-nowrap">
-                        {cat.Name}
+                        {cat.name}
                       </td>
 
-                      {/* Category Code (Clean text, no pill) */}
                       <td className="py-3.5 px-4 font-mono font-medium text-slate-700 whitespace-nowrap">
-                        {cat.Code}
+                        {cat.code}
                       </td>
 
-                      {/* Description */}
                       <td className="py-3.5 px-4 text-slate-600 max-w-xs truncate">
-                        {cat.Description || "—"}
+                        {cat.description || "—"}
                       </td>
 
-                      {/* Products Linked (Clean text only, no pill, no icon) */}
                       <td className="py-3.5 px-4 text-slate-700 font-medium whitespace-nowrap">
-                        {cat.Product_Count || 0}{" "}
-                        {cat.Product_Count === 1 ? "Product" : "Products"}
+                        {cat.productCount}{" "}
+                        {cat.productCount === 1 ? "Product" : "Products"}
                       </td>
 
-                      {/* Status (Shadcn Badge) */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {isActive ? (
                           <Badge
@@ -120,12 +132,10 @@ export function CategoryTable({
                         )}
                       </td>
 
-                      {/* Created Date */}
                       <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
-                        {formatNepalDate(cat.Created_At)}
+                        {formatNepalDate(cat.createdAt)}
                       </td>
 
-                      {/* Actions: Edit button with standard size="sm" */}
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <Button
                           type="button"

@@ -543,13 +543,6 @@ export default function RegisterCompanyPage() {
                 <p className="font-semibold text-[#162B4C]">What happens next?</p>
                 <ul className="list-disc space-y-1.5 pl-4">
                   <li>
-                    Verify your Company Admin email (
-                    <span className="font-medium text-[#162B4C]">
-                      {adminEmail}
-                    </span>
-                    ) via the link sent to your inbox.
-                  </li>
-                  <li>
                     Our Platform Admin team will review your company details and
                     uploaded PAN/VAT &amp; OCR documents.
                   </li>

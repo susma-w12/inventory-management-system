@@ -1,28 +1,27 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Truck,
   AlertCircle,
-  PackageCheck,
-  Calendar,
-  Building2,
   CheckCircle2,
   Layers,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import {
-  MOCK_LOCATIONS,
-  MOCK_VARIANTS,
-  MOCK_VARIANT_UNITS,
-  MOCK_BATCHES,
-} from "@/lib/mockData";
-import { OrderWithDetails, OrderLineWithFulfillment } from "./OrderDetailsSheet";
-import { formatNepalDate } from "@/lib/utils";
+import type {
+  TransferWarehouseOption,
+  WarehouseBatchStockOption,
+} from "@/lib/company-admin/transfers";
+import type { OrderWithDetails } from "./OrderDetailsSheet";
 
 interface CreateOrderDispatchModalProps {
   isOpen: boolean;
   order: OrderWithDetails | null;
+  sourceWarehouses: TransferWarehouseOption[];
+  distributorGodowns: TransferWarehouseOption[];
+  batchesByWarehouseVariant: Record<string, WarehouseBatchStockOption[]>;
+  isSubmitting?: boolean;
+  serverError?: string | null;
   onClose: () => void;
   onSubmit: (dispatchData: {
     orderId: string;
@@ -31,7 +30,7 @@ interface CreateOrderDispatchModalProps {
     referenceNo: string;
     lines: {
       variantId: string;
-      batchId: string;
+      batchId: string | null;
       caseQty: number;
     }[];
   }) => void;
@@ -52,63 +51,76 @@ interface DispatchLineDraft {
 export function CreateOrderDispatchModal({
   isOpen,
   order,
+  sourceWarehouses,
+  distributorGodowns,
+  batchesByWarehouseVariant,
+  isSubmitting = false,
+  serverError = null,
   onClose,
   onSubmit,
 }: CreateOrderDispatchModalProps) {
-  const [fromLocationId, setFromLocationId] = useState("loc-dep-01");
-  const [toLocationId, setToLocationId] = useState("");
-  const [referenceNo, setReferenceNo] = useState("");
-  const [lines, setLines] = useState<DispatchLineDraft[]>([]);
+  const defaultSourceId = sourceWarehouses[0]?.id || "";
+  const matchingGodowns = useMemo(() => {
+    if (!order) return [];
+    return distributorGodowns.filter(
+      (g) => g.organizationId === order.Distributor_ID
+    );
+  }, [distributorGodowns, order]);
+
+  const [fromLocationId, setFromLocationId] = useState(defaultSourceId);
+  const [toLocationId, setToLocationId] = useState(
+    () =>
+      order?.destinationWarehouseId ||
+      matchingGodowns[0]?.id ||
+      ""
+  );
+  const [referenceNo, setReferenceNo] = useState(
+    () => `DC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+  );
+  const [lines, setLines] = useState<DispatchLineDraft[]>(() => {
+    if (!order) return [];
+    return order.lines
+      .filter((l) => l.remainingCases > 0)
+      .map((l) => {
+        const batches =
+          defaultSourceId
+            ? batchesByWarehouseVariant[`${defaultSourceId}::${l.Variant_ID}`] || []
+            : [];
+        return {
+          variantId: l.Variant_ID,
+          batchId: batches[0]?.batchId || "",
+          orderedCases: l.orderedCases,
+          dispatchedCases: l.dispatchedCases,
+          remainingCases: l.remainingCases,
+          dispatchCases: l.remainingCases,
+          factor: l.unitFactor || 24,
+          variantName: l.variant?.Variant_Name || "SKU Item",
+          skuCode: l.variant?.SKU_Code || l.Variant_ID,
+        };
+      });
+  });
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (order && isOpen) {
-      // Find distributor location
-      const distGodown = MOCK_LOCATIONS.find(
-        (l) => l.Distributor_ID === order.Distributor_ID
-      );
-      setToLocationId(distGodown?.Location_ID || "loc-dwh-01");
-
-      // Generate clean Challan No
-      setReferenceNo(`DC-2026-${Math.floor(1000 + Math.random() * 9000)}`);
-      setError("");
-
-      // Filter lines that still have remaining balance to dispatch
-      const drafts: DispatchLineDraft[] = order.lines
-        .filter((l) => l.remainingCases > 0)
-        .map((l) => {
-          const variant =
-            l.variant ||
-            MOCK_VARIANTS.find((v) => v.Variant_ID === l.Variant_ID);
-          const batches = MOCK_BATCHES.filter(
-            (b) => b.Variant_ID === l.Variant_ID
-          );
-          const defaultBatch = batches[0]?.Batch_ID || "bat-001";
-
-          return {
-            variantId: l.Variant_ID,
-            batchId: defaultBatch,
-            orderedCases: l.orderedCases,
-            dispatchedCases: l.dispatchedCases,
-            remainingCases: l.remainingCases,
-            dispatchCases: l.remainingCases, // Defaults to remaining balance
-            factor: l.unitFactor || 24,
-            variantName: variant?.Variant_Name || "SKU Item",
-            skuCode: variant?.SKU_Code || l.Variant_ID,
-          };
-        });
-
-      setLines(drafts);
-    }
-  }, [order, isOpen]);
-
   if (!order) return null;
+
+  const handleSourceChange = (newSourceId: string) => {
+    setFromLocationId(newSourceId);
+    setLines((prev) =>
+      prev.map((item) => {
+        const batches =
+          batchesByWarehouseVariant[`${newSourceId}::${item.variantId}`] || [];
+        return {
+          ...item,
+          batchId: batches[0]?.batchId || "",
+        };
+      })
+    );
+  };
 
   const handleQtyChange = (variantId: string, val: number) => {
     setLines((prev) =>
       prev.map((item) => {
         if (item.variantId !== variantId) return item;
-        // Clamp between 0 and remainingCases (cannot exceed remaining balance)
         const clamped = Math.max(0, Math.min(item.remainingCases, val));
         return { ...item, dispatchCases: clamped };
       })
@@ -124,7 +136,10 @@ export function CreateOrderDispatchModal({
   };
 
   const totalDispatchCases = lines.reduce((acc, l) => acc + l.dispatchCases, 0);
-  const totalRemainingCases = lines.reduce((acc, l) => acc + l.remainingCases, 0);
+  const totalRemainingCases = lines.reduce(
+    (acc, l) => acc + l.remainingCases,
+    0
+  );
   const isFullFulfillment =
     totalDispatchCases > 0 &&
     lines.every((l) => l.dispatchCases === l.remainingCases);
@@ -135,13 +150,22 @@ export function CreateOrderDispatchModal({
     e.preventDefault();
     setError("");
 
+    if (!fromLocationId) {
+      setError("Please select a fulfillment source warehouse.");
+      return;
+    }
+    if (!toLocationId) {
+      setError("Distributor has no active destination godown configured.");
+      return;
+    }
     if (!referenceNo.trim()) {
       setError("Please enter a valid Dispatch Challan / Reference Number.");
       return;
     }
-
     if (totalDispatchCases <= 0) {
-      setError("At least one SKU line must have a dispatch quantity greater than zero.");
+      setError(
+        "At least one SKU line must have a dispatch quantity greater than zero."
+      );
       return;
     }
 
@@ -149,7 +173,7 @@ export function CreateOrderDispatchModal({
       .filter((l) => l.dispatchCases > 0)
       .map((l) => ({
         variantId: l.variantId,
-        batchId: l.batchId,
+        batchId: l.batchId ? l.batchId : null,
         caseQty: l.dispatchCases,
       }));
 
@@ -162,10 +186,7 @@ export function CreateOrderDispatchModal({
     });
   };
 
-  const sourceLocations = MOCK_LOCATIONS.filter(
-    (l) => l.Type === "depot" || l.Type === "central_warehouse"
-  );
-  const destLocation = MOCK_LOCATIONS.find((l) => l.Location_ID === toLocationId);
+  const displayError = error || serverError;
 
   return (
     <Modal
@@ -175,7 +196,8 @@ export function CreateOrderDispatchModal({
         <div className="flex items-center gap-2">
           <Truck className="w-5 h-5 text-slate-700" />
           <span className="font-semibold text-slate-900">
-            Create Dispatch for Order {order.Distributor_Order_ID.toUpperCase()}
+            Create Dispatch for Order{" "}
+            {order.poNumber || order.Distributor_Order_ID.slice(0, 8).toUpperCase()}
           </span>
         </div>
       }
@@ -183,10 +205,10 @@ export function CreateOrderDispatchModal({
       maxWidth="2xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        {error && (
+        {displayError && (
           <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{error}</span>
+            <span>{displayError}</span>
           </div>
         )}
 
@@ -215,7 +237,8 @@ export function CreateOrderDispatchModal({
                   : "Specify quantities to dispatch"}
               </p>
               <p className="text-[11px] opacity-80">
-                Dispatching {totalDispatchCases} Cases out of {totalRemainingCases} Remaining Cases
+                Dispatching {totalDispatchCases} Cases out of{" "}
+                {totalRemainingCases} Remaining Cases
               </p>
             </div>
           </div>
@@ -232,12 +255,12 @@ export function CreateOrderDispatchModal({
             </label>
             <select
               value={fromLocationId}
-              onChange={(e) => setFromLocationId(e.target.value)}
+              onChange={(e) => handleSourceChange(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium"
             >
-              {sourceLocations.map((loc) => (
-                <option key={loc.Location_ID} value={loc.Location_ID}>
-                  {loc.Name}
+              {sourceWarehouses.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name} ({loc.code})
                 </option>
               ))}
             </select>
@@ -245,21 +268,32 @@ export function CreateOrderDispatchModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Destination Godown (Distributor)
+              Destination Godown (Distributor){" "}
+              <span className="text-red-500">*</span>
             </label>
-            <input
-              type="text"
-              readOnly
-              value={destLocation ? `${destLocation.Name}` : "Distributor Godown"}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-600 font-medium cursor-not-allowed"
-            />
+            <select
+              value={toLocationId}
+              onChange={(e) => setToLocationId(e.target.value)}
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium"
+            >
+              {matchingGodowns.length === 0 ? (
+                <option value="">No active distributor godowns</option>
+              ) : (
+                matchingGodowns.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} ({g.code})
+                  </option>
+                ))
+              )}
+            </select>
           </div>
         </div>
 
         {/* Challan Number */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Dispatch Challan / Consignment Slip # <span className="text-red-500">*</span>
+            Dispatch Challan / Consignment Slip #{" "}
+            <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
@@ -284,15 +318,20 @@ export function CreateOrderDispatchModal({
                   <th className="py-2.5 px-3 text-center">Ordered</th>
                   <th className="py-2.5 px-3 text-center">Shipped</th>
                   <th className="py-2.5 px-3 text-center">Balance</th>
-                  <th className="py-2.5 px-3 min-w-[130px]">Dispatch Qty (Cases)</th>
+                  <th className="py-2.5 px-3 min-w-[130px]">
+                    Dispatch Qty (Cases)
+                  </th>
                   <th className="py-2.5 px-3 min-w-[160px]">Batch Allocation</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {lines.map((item) => {
-                  const availableBatches = MOCK_BATCHES.filter(
-                    (b) => b.Variant_ID === item.variantId
-                  );
+                  const availableBatches =
+                    fromLocationId
+                      ? batchesByWarehouseVariant[
+                          `${fromLocationId}::${item.variantId}`
+                        ] || []
+                      : [];
 
                   return (
                     <tr key={item.variantId} className="hover:bg-slate-50/50">
@@ -332,7 +371,9 @@ export function CreateOrderDispatchModal({
                             }
                             className="w-20 px-2 py-1 text-center bg-white border border-slate-200 rounded-md text-slate-900 font-semibold focus:outline-none focus:ring-1 focus:ring-slate-400"
                           />
-                          <span className="text-[11px] text-slate-500">Cases</span>
+                          <span className="text-[11px] text-slate-500">
+                            Cases
+                          </span>
                         </div>
                         {item.dispatchCases > item.remainingCases && (
                           <span className="text-[10px] text-red-500">
@@ -351,12 +392,19 @@ export function CreateOrderDispatchModal({
                         >
                           {availableBatches.length > 0 ? (
                             availableBatches.map((b) => (
-                              <option key={b.Batch_ID} value={b.Batch_ID}>
-                                {b.Batch_Code} (Exp: {b.Expiry_Date.slice(0, 7)})
+                              <option
+                                key={b.batchId || "unbatched"}
+                                value={b.batchId || ""}
+                              >
+                                {b.batchCode} ({b.availableCases} Cs
+                                {b.expiryDate
+                                  ? ` • Exp ${b.expiryDate.slice(0, 7)}`
+                                  : ""}
+                                )
                               </option>
                             ))
                           ) : (
-                            <option value="bat-001">BAT-2026-DEFAULT</option>
+                            <option value="">No available stock</option>
                           )}
                         </select>
                       </td>
@@ -373,15 +421,17 @@ export function CreateOrderDispatchModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="px-4 py-1.5 rounded-lg text-white bg-[#162B4C] hover:bg-[#0F1D33] font-medium shadow-xs transition-colors"
+            disabled={isSubmitting}
+            className="px-4 py-1.5 rounded-lg text-white bg-[#162B4C] hover:bg-[#0F1D33] font-medium shadow-xs transition-colors disabled:opacity-50"
           >
-            Confirm &amp; Create Dispatch
+            {isSubmitting ? "Creating Dispatch..." : "Confirm & Create Dispatch"}
           </button>
         </div>
       </form>

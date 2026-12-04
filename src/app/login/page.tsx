@@ -11,23 +11,18 @@ import {
   Loader2,
   Lock,
   Mail,
-  Send,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 function getErrorBanner(errorCode: string | null) {
   switch (errorCode) {
-    case "email_unverified":
-      return "Please verify your email address before signing in.";
     case "account_disabled":
       return "Your account is currently disabled or suspended. Contact your administrator.";
     case "missing_auth_code":
       return "Authentication callback did not include an authorization code.";
     case "session_failed":
       return "We could not complete your sign-in session. Please try again.";
-    case "invalid_confirmation_link":
-      return "The verification link is invalid or has expired.";
     default:
       return null;
   }
@@ -38,33 +33,25 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const nextParam = searchParams.get("next");
   const errorParam = searchParams.get("error");
-  const verifiedParam = searchParams.get("verified");
   const resetParam = searchParams.get("reset");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(
     getErrorBanner(errorParam),
   );
   const [infoMessage, setInfoMessage] = useState<string | null>(
-    verifiedParam === "1"
-      ? "Email verified successfully. Sign in to continue."
-      : resetParam === "success"
-        ? "Password updated successfully. Sign in with your new password."
-        : null,
-  );
-  const [showResend, setShowResend] = useState(
-    errorParam === "email_unverified",
+    resetParam === "success"
+      ? "Password updated successfully. Sign in with your new password."
+      : null,
   );
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setInfoMessage(null);
-    setShowResend(false);
     setLoading(true);
 
     try {
@@ -82,54 +69,15 @@ function LoginForm() {
 
       if (!response.ok) {
         setErrorMessage(data.error || "Sign in failed.");
-        if (data.code === "EMAIL_UNVERIFIED") {
-          setShowResend(true);
-        }
         return;
       }
 
-      router.push(data.redirectTo || "/company-admin");
+      router.push(data.redirectTo || "/");
       router.refresh();
     } catch {
       setErrorMessage("Network error while signing in. Please try again.");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleResendVerification = async () => {
-    if (!email.trim()) {
-      setErrorMessage("Enter your email address first to resend verification.");
-      return;
-    }
-
-    setResending(true);
-    setErrorMessage(null);
-
-    try {
-      const response = await fetch("/api/auth/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        setErrorMessage(
-          data.error || "Failed to resend verification email.",
-        );
-        return;
-      }
-
-      setInfoMessage(
-        data.message ||
-          "Verification email sent. Check your inbox and spam folder.",
-      );
-      setShowResend(false);
-    } catch {
-      setErrorMessage("Could not resend verification email right now.");
-    } finally {
-      setResending(false);
     }
   };
 
@@ -159,21 +107,6 @@ function LoginForm() {
                 <AlertCircle className="w-4 h-4 text-[#F42902] shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
-              {showResend && (
-                <button
-                  type="button"
-                  onClick={handleResendVerification}
-                  disabled={resending}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#162B4C] hover:underline disabled:opacity-60"
-                >
-                  {resending ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Send className="w-3 h-3" />
-                  )}
-                  Resend verification email
-                </button>
-              )}
             </div>
           )}
 

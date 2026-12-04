@@ -1,55 +1,43 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { Edit2, ExternalLink } from "lucide-react";
+import { Ban, RotateCcw, ShieldAlert } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
-import { Distributor, Location } from "@/types";
-import { MOCK_DISTRIBUTOR_ORDERS, MOCK_LOCATIONS } from "@/lib/mockData";
+import { Button } from "@/components/ui/button";
+import type { CompanyDistributorConnectionItem } from "@/lib/company-admin/distributors";
 
 interface DistributorDetailsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  distributor: Distributor | null;
-  onEdit?: (distributor: Distributor) => void;
+  distributor: CompanyDistributorConnectionItem | null;
+  onSuspend: (distributor: CompanyDistributorConnectionItem) => void;
+  onReactivate: (distributor: CompanyDistributorConnectionItem) => void;
+  isMutating?: boolean;
+}
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 export function DistributorDetailsDrawer({
   isOpen,
   onClose,
   distributor,
-  onEdit,
+  onSuspend,
+  onReactivate,
+  isMutating = false,
 }: DistributorDetailsDrawerProps) {
   if (!distributor) return null;
 
-  const linkedWarehouse = MOCK_LOCATIONS.find(
-    (l) => l.Distributor_ID === distributor.Distributor_ID
-  );
-
-  const distributorOrders = MOCK_DISTRIBUTOR_ORDERS.filter(
-    (o) => o.Distributor_ID === distributor.Distributor_ID
-  );
-
-  const isActive = distributor.Status === "active";
-
-  const getOrderStatusText = (status: string) => {
-    switch (status) {
-      case "approved":
-        return <span className="text-blue-600 font-medium">Approved</span>;
-      case "partly_dispatched":
-        return <span className="text-amber-600 font-medium">Partly Dispatched</span>;
-      case "dispatched":
-        return <span className="text-purple-600 font-medium">Dispatched</span>;
-      case "completed":
-        return <span className="text-emerald-600 font-medium">Completed</span>;
-      case "submitted":
-        return <span className="text-amber-600 font-medium">Pending Approval</span>;
-      case "rejected":
-        return <span className="text-red-600 font-medium">Rejected</span>;
-      default:
-        return <span className="text-slate-500 font-medium capitalize">{status}</span>;
-    }
-  };
+  const isActive = distributor.connectionStatus === "ACTIVE";
+  const isSuspended = distributor.connectionStatus === "SUSPENDED";
 
   return (
     <Sheet
@@ -59,37 +47,71 @@ export function DistributorDetailsDrawer({
       title={
         <div>
           <span className="font-semibold text-base text-slate-900 block">
-            {distributor.Name}
+            {distributor.businessName}
           </span>
           <span className="text-[11px] text-slate-500 block font-normal mt-0.5">
-            Code: {distributor.Code} • {distributor.Territory || "Authorized Territory"} •{" "}
+            Code: {distributor.distributorCodeForCompany || distributor.code} •{" "}
+            {distributor.territory || "General Territory"} •{" "}
             <span
               className={
-                isActive ? "text-emerald-600 font-medium" : "text-slate-400 font-medium"
+                isActive
+                  ? "text-emerald-600 font-medium"
+                  : isSuspended
+                    ? "text-red-600 font-medium"
+                    : "text-amber-600 font-medium"
               }
             >
-              {isActive ? "Active Partner" : "Inactive"}
+              {distributor.connectionStatus}
             </span>
           </span>
         </div>
       }
       action={
-        onEdit && (
-          <button
+        isActive ? (
+          <Button
             type="button"
-            onClick={() => {
-              onClose();
-              onEdit(distributor);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 shadow-2xs transition-colors"
+            variant="outline"
+            size="sm"
+            disabled={isMutating}
+            className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+            onClick={() => onSuspend(distributor)}
           >
-            <Edit2 className="w-3.5 h-3.5 text-slate-500" />
-            Edit Partner
-          </button>
-        )
+            <Ban className="w-3.5 h-3.5 mr-1.5" />
+            Suspend Connection
+          </Button>
+        ) : isSuspended ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isMutating}
+            className="text-emerald-700 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
+            onClick={() => onReactivate(distributor)}
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Reactivate Connection
+          </Button>
+        ) : null
       }
     >
       <div className="space-y-5 text-xs">
+        {isSuspended && (
+          <div className="border border-red-200 bg-red-50/70 rounded-xl p-3.5 flex items-start gap-2.5 text-red-800">
+            <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-semibold text-xs">Connection Suspended</p>
+              <p className="text-[11px] text-red-700">
+                This distributor currently cannot access your company&apos;s product catalog or place new primary orders.
+              </p>
+              {distributor.notes && (
+                <p className="text-[11px] text-red-900 pt-1">
+                  <span className="font-semibold">Suspension Reason:</span> {distributor.notes}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* 1. Partner Profile & Tax Identification */}
         <div className="border border-slate-200 rounded-xl p-4 bg-white space-y-3">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -101,7 +123,7 @@ export function DistributorDetailsDrawer({
                 Sales Territory
               </span>
               <span className="font-semibold text-slate-900 text-sm">
-                {distributor.Territory || "General Territory"}
+                {distributor.territory || "General Territory"}
               </span>
             </div>
             <div>
@@ -109,7 +131,7 @@ export function DistributorDetailsDrawer({
                 PAN / VAT Registration
               </span>
               <span className="font-mono font-medium text-slate-800 text-sm">
-                {distributor.PAN_VAT}
+                {distributor.panVat || "—"}
               </span>
             </div>
             <div>
@@ -117,19 +139,23 @@ export function DistributorDetailsDrawer({
                 Partner Code
               </span>
               <span className="font-mono font-medium text-slate-800">
-                {distributor.Code}
+                {distributor.distributorCodeForCompany || distributor.code}
               </span>
             </div>
             <div>
               <span className="text-[11px] text-slate-400 block font-medium">
-                Status
+                Connection Status
               </span>
               <span
                 className={
-                  isActive ? "text-emerald-600 font-medium" : "text-slate-400 font-medium"
+                  isActive
+                    ? "text-emerald-600 font-semibold"
+                    : isSuspended
+                      ? "text-red-600 font-semibold"
+                      : "text-amber-600 font-semibold"
                 }
               >
-                {isActive ? "Active" : "Inactive"}
+                {distributor.connectionStatus}
               </span>
             </div>
           </div>
@@ -146,9 +172,7 @@ export function DistributorDetailsDrawer({
                 Contact Person
               </span>
               <span className="font-semibold text-slate-900">
-                {distributor.Contact.includes("/")
-                  ? distributor.Contact.split("/")[1]?.trim() || distributor.Contact
-                  : distributor.Contact}
+                {distributor.contactPerson || "Not assigned"}
               </span>
             </div>
             <div>
@@ -156,17 +180,15 @@ export function DistributorDetailsDrawer({
                 Contact Phone
               </span>
               <span className="font-mono text-slate-800">
-                {distributor.Contact.includes("/")
-                  ? distributor.Contact.split("/")[0]?.trim()
-                  : distributor.Contact}
+                {distributor.phone || "—"}
               </span>
             </div>
             <div>
               <span className="text-[11px] text-slate-400 block font-medium">
                 Official Email
               </span>
-              <span className="text-slate-700">
-                {distributor.Email || "accounts@fmcg-distributor.np"}
+              <span className="text-slate-700 break-all">
+                {distributor.email || "—"}
               </span>
             </div>
             <div>
@@ -174,90 +196,51 @@ export function DistributorDetailsDrawer({
                 Commercial Address
               </span>
               <span className="text-slate-800">
-                {distributor.Address || "Nepal"}
+                {[distributor.address, distributor.city].filter(Boolean).join(", ") || "—"}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 3. Linked Receiving Warehouse */}
-        <div className="border border-slate-200 rounded-xl p-4 bg-white space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Designated Receiving Warehouse
-            </span>
-            {linkedWarehouse && (
-              <span className="text-[11px] font-mono text-slate-400">
-                Code: {linkedWarehouse.Code}
-              </span>
-            )}
-          </div>
-
-          {linkedWarehouse ? (
-            <div className="pt-1 space-y-1">
-              <div className="font-medium text-slate-900 text-sm">
-                {linkedWarehouse.Name}
-              </div>
-              <p className="text-xs text-slate-500">
-                {linkedWarehouse.Address}
-              </p>
-              <div className="text-[11px] text-slate-600 pt-1 flex items-center gap-4">
-                <span>Capacity: {linkedWarehouse.Capacity_Cases?.toLocaleString() || "15,000"} Cases</span>
-                <span className="text-slate-300">|</span>
-                <span>City: {linkedWarehouse.City || "Nepal"}</span>
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400 italic pt-1">
-              No designated warehouse linked yet. Assign a warehouse in edit mode.
-            </p>
-          )}
-        </div>
-
-        {/* 4. Recent Purchase Orders */}
+        {/* 3. Connection Metadata & Lifecycle */}
         <div className="border border-slate-200 rounded-xl p-4 bg-white space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Recent Purchase Orders ({distributorOrders.length})
-            </span>
-            <Link
-              href="/company-admin/orders"
-              className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1"
-            >
-              All Orders
-              <ExternalLink className="w-3 h-3 text-slate-400" />
-            </Link>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Connection Lifecycle
           </div>
-
-          {distributorOrders.length === 0 ? (
-            <p className="text-xs text-slate-400 italic pt-1">
-              No recent orders recorded for this channel partner.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100 border border-slate-100 rounded-lg overflow-hidden">
-              {distributorOrders.map((ord) => {
-                const totalUnits = ord.lines?.reduce((sum, l) => sum + l.Ordered_Qty, 0) || 0;
-                return (
-                  <div
-                    key={ord.Distributor_Order_ID}
-                    className="p-2.5 flex items-center justify-between hover:bg-slate-50 transition-colors"
-                  >
-                    <div>
-                      <div className="font-mono font-medium text-slate-900 text-xs">
-                        {ord.Distributor_Order_ID}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Requested: {ord.Requested_Date} • {ord.lines?.length || 0} SKUs ({totalUnits} units)
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      {getOrderStatusText(ord.Status)}
-                    </div>
-                  </div>
-                );
-              })}
+          <div className="grid grid-cols-2 gap-4 pt-1">
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Onboarding Type
+              </span>
+              <span className="font-medium text-slate-800">
+                {distributor.isSponsored ? "Sponsored Invitation" : "Direct Connection"}
+              </span>
             </div>
-          )}
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Initiated By
+              </span>
+              <span className="font-medium text-slate-800">
+                {distributor.initiatedBy}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Invited Date
+              </span>
+              <span className="text-slate-700">
+                {formatDateTime(distributor.invitedAt)}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block font-medium">
+                Connected Date
+              </span>
+              <span className="text-slate-700">
+                {formatDateTime(distributor.connectedAt)}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </Sheet>

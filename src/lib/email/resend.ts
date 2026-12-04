@@ -87,24 +87,7 @@ export async function sendCompanyApplicationReceivedEmail(params: {
   companyName: string;
   panVat: string;
   applicationId: string;
-  verificationUrl?: string | null;
 }) {
-  const verifySection = params.verificationUrl
-    ? `
-      <div style="margin: 22px 0; padding: 16px; background-color: #E7F5FE; border: 1px solid #BAE6FD; border-radius: 8px;">
-        <p style="margin: 0 0 12px 0; font-size: 13px; color: #162B4C; font-weight: 600;">
-          Action Required: Verify Your Email Address
-        </p>
-        <p style="margin: 0 0 14px 0; font-size: 13px; color: #334155; line-height: 1.5;">
-          Please verify your email address while our Platform Admin team reviews your company application.
-        </p>
-        <a href="${params.verificationUrl}" style="display: inline-block; background-color: #22A2EA; color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none; padding: 10px 18px; border-radius: 6px;">
-          Verify Email Address
-        </a>
-      </div>
-    `
-    : "";
-
   const html = wrapEmailLayout(
     "Company Registration Application Received",
     `
@@ -132,7 +115,6 @@ export async function sendCompanyApplicationReceivedEmail(params: {
           <td style="padding: 8px 10px; font-weight: 600; color: #D97706;">Submitted — Pending Platform Admin Approval</td>
         </tr>
       </table>
-      ${verifySection}
       <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin: 0;">
         Dashboard access remains restricted until a Platform Administrator verifies your legal documents and approves your company account. You will receive an email notification once approved.
       </p>
@@ -304,34 +286,6 @@ export async function sendPasswordResetEmail(params: {
   return sendEmail({
     to: params.to,
     subject: "Reset your Himalayan FMCG ERP password",
-    html,
-  });
-}
-
-export async function sendEmailVerificationEmail(params: {
-  to: string;
-  verificationUrl: string;
-}) {
-  const html = wrapEmailLayout(
-    "Verify Your Email Address",
-    `
-      <p style="font-size: 13px; color: #334155; line-height: 1.6; margin: 0 0 14px 0;">
-        Please confirm your email address to complete verification for your Himalayan FMCG ERP account:
-      </p>
-      <div style="margin: 20px 0;">
-        <a href="${params.verificationUrl}" style="display: inline-block; background-color: #22A2EA; color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none; padding: 10px 18px; border-radius: 6px;">
-          Verify Email Address
-        </a>
-      </div>
-      <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin: 0;">
-        If you did not create an account, you can safely ignore this email.
-      </p>
-    `
-  );
-
-  return sendEmail({
-    to: params.to,
-    subject: "Verify your email for Himalayan FMCG ERP",
     html,
   });
 }

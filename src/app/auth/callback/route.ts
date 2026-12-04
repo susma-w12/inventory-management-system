@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getAuthContext, syncUserLoginMetadata } from "@/lib/auth/session";
-import { getDashboardPathForRole } from "@/lib/auth/roles";
+import {
+  resolveAuthContextForSupabaseUser,
+  syncUserLoginMetadata,
+} from "@/lib/auth/session";
+import { resolveSafeRedirectForRole } from "@/lib/auth/roles";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
@@ -14,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
     return NextResponse.redirect(
@@ -26,14 +29,10 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}${next}`);
   }
 
-  const ctx = await getAuthContext();
+  const ctx = await resolveAuthContextForSupabaseUser(data.user ?? null);
 
   if (!ctx.authenticated || !ctx.supabaseUser) {
     return NextResponse.redirect(`${origin}/login?error=session_failed`);
-  }
-
-  if (ctx.reason === "EMAIL_UNVERIFIED") {
-    return NextResponse.redirect(`${origin}/login?error=email_unverified`);
   }
 
   if (ctx.reason === "PENDING_APPROVAL" || ctx.reason === "ORG_NOT_ACTIVE") {
@@ -55,9 +54,7 @@ export async function GET(request: Request) {
     ctx.supabaseUser.email_confirmed_at ?? null
   );
 
-  const dashboardPath = getDashboardPathForRole(ctx.user.role);
-  const safeNext =
-    next && next.startsWith("/") && !next.startsWith("//") ? next : dashboardPath;
+  const safeNext = resolveSafeRedirectForRole(ctx.user.role, next);
 
   return NextResponse.redirect(`${origin}${safeNext}`);
 }

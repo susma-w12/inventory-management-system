@@ -347,6 +347,8 @@ export interface NodeStockBreakdown {
   operatingEntity: string;
   city: string;
   quantity: number; // in base units
+  reservedQuantity?: number; // in base units
+  availableQuantity?: number; // in base units
   cases: number; // in cases
   reorderCases: number;
   status: "available" | "low_stock" | "out_of_stock" | "in_transit";
@@ -367,6 +369,8 @@ export interface InventoryLedgerRow {
   inTransitQty: number;
   distributorQuantities: Record<string, number>; // distributorId -> qty
   totalQty: number;
+  reservedQty?: number;
+  availableQty?: number;
   unitCost?: number | null;
   mrp?: number | null;
   reorderPointCases?: number;

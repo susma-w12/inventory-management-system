@@ -1,6 +1,5 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   ApplicationsReviewClient,
   SerializedApplication,
@@ -54,32 +53,6 @@ export default async function PlatformAdminApplicationsPage({
     const emailKey = app.applicantEmail.trim().toLowerCase();
     appCountByEmail.set(emailKey, (appCountByEmail.get(emailKey) ?? 0) + 1);
   }
-
-  const supabaseAdmin = createSupabaseAdminClient();
-  const emailVerifiedMap = new Map<string, boolean | null>();
-
-  await Promise.all(
-    applications.map(async (app) => {
-      const json = app.documentsJson as {
-        adminAccount?: { supabaseUserId?: string };
-      } | null;
-      const uid = json?.adminAccount?.supabaseUserId;
-      if (!uid) {
-        emailVerifiedMap.set(app.id, null);
-        return;
-      }
-      try {
-        const { data, error } = await supabaseAdmin.auth.admin.getUserById(uid);
-        if (error || !data?.user) {
-          emailVerifiedMap.set(app.id, null);
-          return;
-        }
-        emailVerifiedMap.set(app.id, Boolean(data.user.email_confirmed_at));
-      } catch {
-        emailVerifiedMap.set(app.id, null);
-      }
-    })
-  );
 
   const serialized: SerializedApplication[] = applications.map((app) => {
     const warnings: string[] = [];
@@ -136,7 +109,6 @@ export default async function PlatformAdminApplicationsPage({
       reviewNotes: app.reviewNotes,
       rejectionReason: app.rejectionReason,
       infoRequestedMessage: app.infoRequestedMessage,
-      emailVerified: emailVerifiedMap.get(app.id) ?? null,
       duplicateWarnings: warnings,
       documentsJson:
         (app.documentsJson as SerializedApplication["documentsJson"]) ?? null,

@@ -36,7 +36,6 @@ export interface AuthUserProfile {
 export type AuthFailureReason =
   | "OK"
   | "UNAUTHENTICATED"
-  | "EMAIL_UNVERIFIED"
   | "PENDING_APPROVAL"
   | "ACCOUNT_DISABLED"
   | "ORG_NOT_ACTIVE"
@@ -51,31 +50,16 @@ export interface AuthContext {
   pendingApplicationId?: string;
 }
 
-export async function getAuthContext(): Promise<AuthContext> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user: supabaseUser },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !supabaseUser) {
+export async function resolveAuthContextForSupabaseUser(
+  supabaseUser: SupabaseUser | null
+): Promise<AuthContext> {
+  if (!supabaseUser) {
     return {
       authenticated: false,
       emailVerified: false,
       supabaseUser: null,
       user: null,
       reason: "UNAUTHENTICATED",
-    };
-  }
-
-  const emailVerified = Boolean(supabaseUser.email_confirmed_at);
-  if (!emailVerified) {
-    return {
-      authenticated: true,
-      emailVerified: false,
-      supabaseUser,
-      user: null,
-      reason: "EMAIL_UNVERIFIED",
     };
   }
 
@@ -180,15 +164,25 @@ export async function getAuthContext(): Promise<AuthContext> {
   };
 }
 
+export async function getAuthContext(): Promise<AuthContext> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user: supabaseUser },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !supabaseUser) {
+    return resolveAuthContextForSupabaseUser(null);
+  }
+
+  return resolveAuthContextForSupabaseUser(supabaseUser);
+}
+
 export async function requireAuth(allowedRoles?: UserRole[]): Promise<AuthUserProfile> {
   const ctx = await getAuthContext();
 
   if (!ctx.authenticated) {
     redirect("/login");
-  }
-
-  if (ctx.reason === "EMAIL_UNVERIFIED") {
-    redirect("/login?error=email_unverified");
   }
 
   if (ctx.reason === "PENDING_APPROVAL" || ctx.reason === "ORG_NOT_ACTIVE") {
@@ -252,7 +246,8 @@ export async function syncUserLoginMetadata(
         ...(emailVerifiedAt ? { emailVerifiedAt: new Date(emailVerifiedAt) } : {}),
       },
     });
-  } catch {
+  } catch (err) {
     // User record may not exist yet (e.g. pending company application)
+    console.error("[Auth] Failed to sync user login metadata:", err);
   }
 }

@@ -1,6 +1,6 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { Clock, AlertTriangle, CheckCircle2, Building2 } from "lucide-react";
+import { Clock, AlertTriangle, Building2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { ApplicationResponseForm } from "@/components/auth/ApplicationResponseForm";
@@ -10,13 +10,8 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-export default async function PendingApprovalPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ verified?: string }>;
-}) {
+export default async function PendingApprovalPage() {
   const ctx = await getAuthContext();
-  const params = await searchParams;
 
   if (!ctx.authenticated || !ctx.supabaseUser) {
     redirect("/login");
@@ -54,13 +49,6 @@ export default async function PendingApprovalPage({
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-5">
-        {params.verified === "1" && (
-          <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[#EAF8E5] border border-[#45C70A]/30 text-xs text-[#162B4C]">
-            <CheckCircle2 className="w-4 h-4 text-[#45C70A] shrink-0 mt-0.5" />
-            <span>Your email address has been verified.</span>
-          </div>
-        )}
-
         <div
           className={`flex items-start gap-3 p-4 rounded-xl border ${
             isRejected

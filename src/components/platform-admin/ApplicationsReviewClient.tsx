@@ -16,8 +16,6 @@ import {
   AlertTriangle,
   Clock,
   MessageSquareMore,
-  ShieldCheck,
-  ShieldAlert,
 } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/button";
@@ -50,7 +48,6 @@ export interface SerializedApplication {
   reviewNotes: string | null;
   rejectionReason: string | null;
   infoRequestedMessage: string | null;
-  emailVerified: boolean | null;
   duplicateWarnings: string[];
   documentsJson: {
     documents?: ApplicationDocumentItem[];
@@ -449,18 +446,6 @@ export function ApplicationsReviewClient({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-slate-500 font-medium">Current Status:</span>
                 <ApplicationStatusBadge status={selectedApp.status} />
-                {selectedApp.emailVerified === true && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <ShieldCheck className="w-3 h-3" />
-                    Email Verified
-                  </span>
-                )}
-                {selectedApp.emailVerified === false && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                    <ShieldAlert className="w-3 h-3" />
-                    Email Unverified
-                  </span>
-                )}
               </div>
               <span className="text-[11px] text-slate-400 font-mono">
                 ID: {selectedApp.id.slice(0, 8)}

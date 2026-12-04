@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getAuthContext, syncUserLoginMetadata } from "@/lib/auth/session";
-import { getDashboardPathForRole } from "@/lib/auth/roles";
+import {
+  resolveAuthContextForSupabaseUser,
+  syncUserLoginMetadata,
+} from "@/lib/auth/session";
+import { resolveSafeRedirectForRole } from "@/lib/auth/roles";
 import { isValidEmail } from "@/lib/validations/auth";
 
 export async function POST(request: Request) {
@@ -25,12 +28,14 @@ export async function POST(request: Request) {
     });
 
     if (error || !data.user) {
-      const msg = error?.message?.toLowerCase() || "";
-      if (msg.includes("email not confirmed")) {
+      if (
+        error?.code === "email_not_confirmed" ||
+        error?.message?.toLowerCase().includes("email not confirmed")
+      ) {
         return NextResponse.json(
           {
-            error: "Please verify your email address before signing in.",
-            code: "EMAIL_UNVERIFIED",
+            error:
+              "Your email is not confirmed in Supabase Auth. Please contact your platform administrator.",
           },
           { status: 403 }
         );
@@ -42,17 +47,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const ctx = await getAuthContext();
-
-    if (ctx.reason === "EMAIL_UNVERIFIED") {
-      return NextResponse.json(
-        {
-          error: "Your email address is not verified yet. Please check your inbox.",
-          code: "EMAIL_UNVERIFIED",
-        },
-        { status: 403 }
-      );
-    }
+    const ctx = await resolveAuthContextForSupabaseUser(data.user);
 
     if (ctx.reason === "PENDING_APPROVAL" || ctx.reason === "ORG_NOT_ACTIVE") {
       return NextResponse.json({
@@ -78,11 +73,7 @@ export async function POST(request: Request) {
       data.user.email_confirmed_at ?? null
     );
 
-    const roleHome = getDashboardPathForRole(ctx.user.role);
-    const safeRedirect =
-      nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-        ? nextPath
-        : roleHome;
+    const safeRedirect = resolveSafeRedirectForRole(ctx.user.role, nextPath);
 
     return NextResponse.json({
       success: true,

@@ -1,19 +1,22 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, CheckCircle2, AlertTriangle, Truck, Boxes, PackageCheck } from "lucide-react";
+import React, { useState } from "react";
+import { X, CheckCircle2, AlertTriangle, Truck, PackageCheck } from "lucide-react";
 import { DistributorReceipt, DistributorReceiptLine } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface ReceiveGoodsModalProps {
   isOpen: boolean;
   onClose: () => void;
   receipt: DistributorReceipt | null;
+  warehouses?: Array<{ id: string; code: string; name: string }>;
+  defaultWarehouseId?: string;
+  isSubmitting?: boolean;
   onConfirmReceipt: (
     receiptId: string,
     updatedItems: DistributorReceiptLine[],
-    remarks: string
+    remarks: string,
+    warehouseId?: string
   ) => void;
 }
 
@@ -21,29 +24,29 @@ export function ReceiveGoodsModal({
   isOpen,
   onClose,
   receipt,
+  warehouses = [],
+  defaultWarehouseId,
+  isSubmitting = false,
   onConfirmReceipt,
 }: ReceiveGoodsModalProps) {
   // Form states initialized with receipt items
-  const [items, setItems] = useState<DistributorReceiptLine[]>([]);
-  const [remarks, setRemarks] = useState<string>(
-    "Consignment verified and unloaded at Teku Godown."
-  );
-  const [error, setError] = useState<string>("");
-
-  useEffect(() => {
-    if (isOpen && receipt) {
-      setItems(
-        receipt.Items.map((item) => ({
+  const [items, setItems] = useState<DistributorReceiptLine[]>(() =>
+    receipt
+      ? receipt.Items.map((item) => ({
           ...item,
           Received_Cases: item.Received_Cases ?? item.Dispatched_Cases,
           Exception_Cases: item.Exception_Cases ?? 0,
           Exception_Reason: item.Exception_Reason ?? null,
         }))
-      );
-      setRemarks("Consignment verified and unloaded at Teku Godown.");
-      setError("");
-    }
-  }, [isOpen, receipt]);
+      : []
+  );
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(
+    defaultWarehouseId || warehouses[0]?.id || ""
+  );
+  const [remarks, setRemarks] = useState<string>(
+    "Consignment verified and unloaded at Godown."
+  );
+  const [error, setError] = useState<string>("");
 
   if (!isOpen || !receipt) return null;
 
@@ -111,8 +114,12 @@ export function ReceiveGoodsModal({
       setError("Please select an exception reason for all rows with damage or shortage.");
       return;
     }
-    onConfirmReceipt(receipt.Receipt_ID, items, remarks);
-    onClose();
+    onConfirmReceipt(
+      receipt.Receipt_ID,
+      items,
+      remarks,
+      selectedWarehouseId || undefined
+    );
   };
 
   return (
@@ -270,6 +277,26 @@ export function ReceiveGoodsModal({
             </div>
           </div>
 
+          {/* Destination Godown Selector (when warehouses provided) */}
+          {warehouses.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700">
+                Receiving Godown
+              </label>
+              <select
+                value={selectedWarehouseId}
+                onChange={(e) => setSelectedWarehouseId(e.target.value)}
+                className="w-full h-9 px-3 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:ring-1 focus:ring-slate-900"
+              >
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Remarks */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700">
@@ -305,10 +332,10 @@ export function ReceiveGoodsModal({
             <Button
               type="submit"
               size="sm"
-              disabled={hasUnexplainedShortage}
+              disabled={hasUnexplainedShortage || isSubmitting}
               className="bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Confirm &amp; Record GRN
+              {isSubmitting ? "Recording GRN..." : "Confirm & Record GRN"}
             </Button>
           </div>
         </form>

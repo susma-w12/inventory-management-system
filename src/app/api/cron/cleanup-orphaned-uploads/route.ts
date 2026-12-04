@@ -80,80 +80,123 @@ async function handleCleanup(request: Request) {
     const referencedPaths = await getAllReferencedApplicationStoragePaths();
 
     const draftsRoot = DRAFT_PREFIX.replace(/\/$/, "");
-    const orphanPaths: string[] = [];
-    let scannedDrafts = 0;
-    let scannedFiles = 0;
-    let skippedReferenced = 0;
+    const responsesRoot = "responses";
 
-    let folderOffset = 0;
-    while (true) {
-      const { data: draftFolders, error: listFoldersError } =
-        await supabaseAdmin.storage.from(bucket).list(draftsRoot, {
-          limit: PAGE_SIZE,
-          offset: folderOffset,
-        });
+    async function collectOrphansUnderRoot(rootPrefix: string) {
+      const foundOrphans: string[] = [];
+      let scannedFolders = 0;
+      let scannedFilesCount = 0;
+      let skippedReferencedCount = 0;
 
-      if (listFoldersError) {
-        console.error(
-          "[OrphanCleanup] Failed to list draft folders:",
-          listFoldersError
-        );
-        return NextResponse.json(
-          { error: "Failed to list draft storage folders." },
-          { status: 500 }
-        );
-      }
+      let folderOffset = 0;
+      while (true) {
+        const { data: folders, error: listFoldersError } =
+          await supabaseAdmin.storage.from(bucket).list(rootPrefix, {
+            limit: PAGE_SIZE,
+            offset: folderOffset,
+          });
 
-      if (!draftFolders || draftFolders.length === 0) break;
-
-      for (const folder of draftFolders) {
-        // In Supabase Storage list(), folders typically have id === null
-        if (!folder.name || folder.id !== null) continue;
-        scannedDrafts += 1;
-        const folderPath = `${draftsRoot}/${folder.name}`;
-
-        let fileOffset = 0;
-        while (true) {
-          const { data: files, error: listFilesError } =
-            await supabaseAdmin.storage.from(bucket).list(folderPath, {
-              limit: PAGE_SIZE,
-              offset: fileOffset,
-            });
-
-          if (listFilesError) {
-            console.error(
-              `[OrphanCleanup] Failed to list files in ${folderPath}:`,
-              listFilesError
-            );
-            break;
-          }
-
-          if (!files || files.length === 0) break;
-
-          for (const file of files) {
-            if (!file.name || file.id === null) continue;
-            scannedFiles += 1;
-
-            const fullPath = `${folderPath}/${file.name}`;
-            if (referencedPaths.has(fullPath)) {
-              skippedReferenced += 1;
-              continue;
-            }
-
-            const createdAtMs = getFileCreatedAtMs(file);
-            if (createdAtMs !== null && createdAtMs < cutoffMs) {
-              orphanPaths.push(fullPath);
-            }
-          }
-
-          if (files.length < PAGE_SIZE) break;
-          fileOffset += PAGE_SIZE;
+        if (listFoldersError) {
+          console.error(
+            `[OrphanCleanup] Failed to list folders under ${rootPrefix}:`,
+            listFoldersError
+          );
+          return {
+            ok: false as const,
+            scannedFolders,
+            scannedFilesCount,
+            skippedReferencedCount,
+            foundOrphans,
+          };
         }
+
+        if (!folders || folders.length === 0) break;
+
+        for (const folder of folders) {
+          // In Supabase Storage list(), folders typically have id === null
+          if (!folder.name || folder.id !== null) continue;
+          scannedFolders += 1;
+          const folderPath = `${rootPrefix}/${folder.name}`;
+
+          let fileOffset = 0;
+          while (true) {
+            const { data: files, error: listFilesError } =
+              await supabaseAdmin.storage.from(bucket).list(folderPath, {
+                limit: PAGE_SIZE,
+                offset: fileOffset,
+              });
+
+            if (listFilesError) {
+              console.error(
+                `[OrphanCleanup] Failed to list files in ${folderPath}:`,
+                listFilesError
+              );
+              break;
+            }
+
+            if (!files || files.length === 0) break;
+
+            for (const file of files) {
+              if (!file.name || file.id === null) continue;
+              scannedFilesCount += 1;
+
+              const fullPath = `${folderPath}/${file.name}`;
+              if (referencedPaths.has(fullPath)) {
+                skippedReferencedCount += 1;
+                continue;
+              }
+
+              const createdAtMs = getFileCreatedAtMs(file);
+              if (createdAtMs !== null && createdAtMs < cutoffMs) {
+                foundOrphans.push(fullPath);
+              }
+            }
+
+            if (files.length < PAGE_SIZE) break;
+            fileOffset += PAGE_SIZE;
+          }
+        }
+
+        if (folders.length < PAGE_SIZE) break;
+        folderOffset += PAGE_SIZE;
       }
 
-      if (draftFolders.length < PAGE_SIZE) break;
-      folderOffset += PAGE_SIZE;
+      return {
+        ok: true as const,
+        scannedFolders,
+        scannedFilesCount,
+        skippedReferencedCount,
+        foundOrphans,
+      };
     }
+
+    const draftsResult = await collectOrphansUnderRoot(draftsRoot);
+    if (!draftsResult.ok) {
+      return NextResponse.json(
+        { error: "Failed to list draft storage folders." },
+        { status: 500 }
+      );
+    }
+
+    const responsesResult = await collectOrphansUnderRoot(responsesRoot);
+    if (!responsesResult.ok) {
+      return NextResponse.json(
+        { error: "Failed to list response storage folders." },
+        { status: 500 }
+      );
+    }
+
+    const orphanPaths = [
+      ...draftsResult.foundOrphans,
+      ...responsesResult.foundOrphans,
+    ];
+    const scannedDrafts = draftsResult.scannedFolders;
+    const scannedResponseFolders = responsesResult.scannedFolders;
+    const scannedFiles =
+      draftsResult.scannedFilesCount + responsesResult.scannedFilesCount;
+    const skippedReferenced =
+      draftsResult.skippedReferencedCount +
+      responsesResult.skippedReferencedCount;
 
     let deletedOrphans = 0;
     if (!dryRun && orphanPaths.length > 0) {
@@ -180,6 +223,7 @@ async function handleCleanup(request: Request) {
       success: true,
       dryRun,
       scannedDrafts,
+      scannedResponseFolders,
       scannedFiles,
       orphanCandidates: orphanPaths.length,
       deletedOrphans,

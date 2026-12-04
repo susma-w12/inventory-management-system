@@ -135,7 +135,7 @@ export function OrdersTable({
                   >
                     {/* Order ID */}
                     <td className="py-3 px-3 font-mono font-medium text-slate-900 whitespace-nowrap">
-                      {order.Distributor_Order_ID.toUpperCase()}
+                      {order.poNumber || order.Distributor_Order_ID.slice(0, 8).toUpperCase()}
                     </td>
 
                     {/* Distributor (Clean Name Only, No Code, No PAN) */}
@@ -164,7 +164,7 @@ export function OrdersTable({
                               key={t.Transfer_ID}
                               className="inline-flex items-center text-[10.5px] font-mono font-medium text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded"
                             >
-                              {t.Transfer_ID.toUpperCase()}
+                              {t.Reference_No}
                             </span>
                           ))}
                         </div>

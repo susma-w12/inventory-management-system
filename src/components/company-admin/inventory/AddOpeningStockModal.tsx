@@ -1,88 +1,71 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { X, Boxes, AlertCircle, Calendar, Hash, Building2 } from "lucide-react";
-import {
-  MOCK_VARIANTS,
-  MOCK_PRODUCTS,
-  MOCK_VARIANT_UNITS,
-  MOCK_LOCATIONS,
-} from "@/lib/mockData";
-import { OpeningStockInput } from "@/types";
+import React, { useState } from "react";
+import { X, Boxes, AlertCircle, Hash, Building2 } from "lucide-react";
+import type { OpeningStockInput } from "@/types";
+import type {
+  OpeningStockSkuOption,
+  WritableWarehouseOption,
+} from "@/lib/company-admin/inventory";
 
 interface AddOpeningStockModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onRecordOpeningStock: (data: OpeningStockInput) => void;
+  skus: OpeningStockSkuOption[];
+  warehouses: WritableWarehouseOption[];
+  onRecordOpeningStock: (data: OpeningStockInput) => Promise<boolean> | boolean | void;
+  isSubmitting?: boolean;
 }
 
 export function AddOpeningStockModal({
   isOpen,
   onClose,
+  skus,
+  warehouses,
   onRecordOpeningStock,
+  isSubmitting = false,
 }: AddOpeningStockModalProps) {
-  // Available SKUs from catalog
-  const skus = useMemo(() => {
-    return MOCK_VARIANTS.map((v) => {
-      const prod = MOCK_PRODUCTS.find((p) => p.Product_ID === v.Product_ID);
-      const unit = MOCK_VARIANT_UNITS.find((u) => u.Variant_ID === v.Variant_ID);
-      const factor = unit?.Factor_To_Base || 24;
-      return {
-        variantId: v.Variant_ID,
-        skuCode: v.SKU_Code,
-        variantName: v.Variant_Name,
-        brand: prod?.Brand || "General",
-        category: prod?.Category || "FMCG",
-        baseUnit: v.Base_Unit,
-        caseFactor: factor,
-        caseUnitName: unit?.Unit_Name || "Case",
-      };
-    });
-  }, []);
-
-  // Available Locations
-  const activeLocations = useMemo(() => {
-    return MOCK_LOCATIONS.filter((l) => !l.Is_System);
-  }, []);
-
-  // Form states
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
-    skus[0]?.variantId || "var-001"
+    skus[0]?.variantId || ""
   );
   const [selectedLocationId, setSelectedLocationId] = useState<string>(
-    activeLocations[0]?.Location_ID || "loc-cen-01"
+    warehouses[0]?.id || ""
   );
-  const [batchCode, setBatchCode] = useState<string>(
-    `BAT-2026-OP${Math.floor(10 + Math.random() * 90)}`
-  );
+  const [includeBatch, setIncludeBatch] = useState<boolean>(true);
+  const [batchCode, setBatchCode] = useState<string>("");
   const [mfgDate, setMfgDate] = useState<string>("2026-10-01");
   const [expiryDate, setExpiryDate] = useState<string>("2027-10-01");
   const [cases, setCases] = useState<string>("50");
   const [referenceNo, setReferenceNo] = useState<string>("OP-BAL-01");
-  const [remarks, setRemarks] = useState<string>("Physical opening stock reconciliation");
+  const [remarks, setRemarks] = useState<string>(
+    "Physical opening stock reconciliation"
+  );
   const [error, setError] = useState<string>("");
 
   if (!isOpen) return null;
 
-  const currentSku = skus.find((s) => s.variantId === selectedVariantId) || skus[0];
+  const currentSku =
+    skus.find((s) => s.variantId === selectedVariantId) || skus[0];
   const currentLocation =
-    activeLocations.find((l) => l.Location_ID === selectedLocationId) || activeLocations[0];
+    warehouses.find((l) => l.id === selectedLocationId) || warehouses[0];
 
-  const parsedCases = parseInt(cases) || 0;
+  const parsedCases = parseInt(cases, 10) || 0;
   const calculatedBaseUnits = parsedCases * (currentSku?.caseFactor || 24);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+
     if (!currentSku) {
       setError("Please select a product SKU.");
       return;
     }
     if (!currentLocation) {
-      setError("Please select a warehouse location.");
+      setError("Please select a company warehouse location.");
       return;
     }
-    if (!batchCode.trim()) {
-      setError("Please provide a batch or lot code.");
+    if (includeBatch && !batchCode.trim()) {
+      setError("Please provide a batch or lot code, or uncheck batch tracking.");
       return;
     }
     if (parsedCases <= 0) {
@@ -90,22 +73,24 @@ export function AddOpeningStockModal({
       return;
     }
 
-    onRecordOpeningStock({
+    const ok = await onRecordOpeningStock({
       variantId: currentSku.variantId,
       skuCode: currentSku.skuCode,
       variantName: currentSku.variantName,
-      locationId: currentLocation.Location_ID,
-      locationName: currentLocation.Name,
-      batchCode: batchCode.trim().toUpperCase(),
-      mfgDate,
-      expiryDate,
+      locationId: currentLocation.id,
+      locationName: currentLocation.name,
+      batchCode: includeBatch ? batchCode.trim().toUpperCase() : "",
+      mfgDate: includeBatch ? mfgDate : "",
+      expiryDate: includeBatch ? expiryDate : "",
       cases: parsedCases,
       quantityBase: calculatedBaseUnits,
       referenceNo: referenceNo.trim() || "OP-BAL-01",
       remarks: remarks.trim(),
     });
 
-    onClose();
+    if (ok !== false) {
+      onClose();
+    }
   };
 
   return (
@@ -118,13 +103,16 @@ export function AddOpeningStockModal({
               <Boxes className="w-4 h-4 text-[#162B4C]" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Add Opening Stock</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                Add Opening Stock
+              </h2>
               <p className="text-xs text-slate-500">
                 Initialize warehouse opening balance and batch ledger
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="text-slate-400 hover:text-slate-600 rounded-lg p-1.5 hover:bg-slate-50 transition-colors"
           >
@@ -147,16 +135,20 @@ export function AddOpeningStockModal({
               Select Product SKU *
             </label>
             <select
-              value={selectedVariantId}
+              value={currentSku?.variantId || ""}
               onChange={(e) => setSelectedVariantId(e.target.value)}
               className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C] font-medium text-slate-900"
               required
             >
-              {skus.map((s) => (
-                <option key={s.variantId} value={s.variantId}>
-                  {s.variantName} ({s.skuCode}) &bull; {s.brand}
-                </option>
-              ))}
+              {skus.length === 0 ? (
+                <option value="">No active SKUs found</option>
+              ) : (
+                skus.map((s) => (
+                  <option key={s.variantId} value={s.variantId}>
+                    {s.variantName} ({s.skuCode}) &bull; {s.brand}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -164,11 +156,16 @@ export function AddOpeningStockModal({
           {currentSku && (
             <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs flex items-center justify-between">
               <div>
-                <span className="font-semibold text-slate-800">{currentSku.variantName}</span>
-                <span className="text-slate-400 text-[11px] ml-2">({currentSku.category})</span>
+                <span className="font-semibold text-slate-800">
+                  {currentSku.variantName}
+                </span>
+                <span className="text-slate-400 text-[11px] ml-2">
+                  ({currentSku.category})
+                </span>
               </div>
               <div className="font-mono text-slate-600 text-[11px]">
-                1 {currentSku.caseUnitName} = {currentSku.caseFactor} {currentSku.baseUnit}s
+                1 {currentSku.caseUnitName} = {currentSku.caseFactor}{" "}
+                {currentSku.baseUnit}s
               </div>
             </div>
           )}
@@ -181,64 +178,87 @@ export function AddOpeningStockModal({
             <div className="relative">
               <Building2 className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               <select
-                value={selectedLocationId}
+                value={currentLocation?.id || ""}
                 onChange={(e) => setSelectedLocationId(e.target.value)}
                 className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C] font-medium text-slate-900"
                 required
               >
-                {activeLocations.map((l) => (
-                  <option key={l.Location_ID} value={l.Location_ID}>
-                    {l.Name} ({l.Code} &bull; {l.City})
-                  </option>
-                ))}
+                {warehouses.length === 0 ? (
+                  <option value="">No active company warehouses</option>
+                ) : (
+                  warehouses.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} ({l.code}
+                      {l.city ? ` • ${l.city}` : ""})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
 
+          {/* Optional Batch Toggle */}
+          <div className="flex items-center justify-between pt-1">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeBatch}
+                onChange={(e) => setIncludeBatch(e.target.checked)}
+                className="rounded border-slate-300 text-[#162B4C] focus:ring-[#162B4C]"
+              />
+              Include Batch / Expiry Details
+            </label>
+            <span className="text-[11px] text-slate-400">
+              {includeBatch ? "Tracked by lot & expiry" : "Unbatched balance"}
+            </span>
+          </div>
+
           {/* Batch Code, Mfg Date, Expiry Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Batch / Lot Code *
-              </label>
-              <div className="relative">
-                <Hash className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+          {includeBatch && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Batch / Lot Code *
+                </label>
+                <div className="relative">
+                  <Hash className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="e.g. BAT-2026-OP01"
+                    value={batchCode}
+                    onChange={(e) => setBatchCode(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C] font-mono"
+                    required={includeBatch}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Mfg Date
+                </label>
                 <input
-                  type="text"
-                  placeholder="e.g. BAT-2026-OP01"
-                  value={batchCode}
-                  onChange={(e) => setBatchCode(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C] font-mono"
-                  required
+                  type="date"
+                  value={mfgDate}
+                  onChange={(e) => setMfgDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Expiry Date *
+                </label>
+                <input
+                  type="date"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                  required={includeBatch}
                 />
               </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mfg Date
-              </label>
-              <input
-                type="date"
-                value={mfgDate}
-                onChange={(e) => setMfgDate(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Expiry Date *
-              </label>
-              <input
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
-                required
-              />
-            </div>
-          </div>
+          )}
 
           {/* Quantity (Cases & Base Units) */}
           <div className="grid grid-cols-2 gap-4">
@@ -264,7 +284,7 @@ export function AddOpeningStockModal({
               <div className="w-full px-3 py-2 text-xs border border-slate-100 bg-slate-50 rounded-lg font-mono text-slate-700 flex items-center justify-between">
                 <span>{calculatedBaseUnits.toLocaleString()}</span>
                 <span className="text-[11px] text-slate-400 font-sans">
-                  {currentSku?.baseUnit}s
+                  {currentSku?.baseUnit || "unit"}s
                 </span>
               </div>
             </div>
@@ -304,15 +324,17 @@ export function AddOpeningStockModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+              disabled={isSubmitting}
+              className="px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-medium text-white bg-[#162B4C] hover:bg-[#0F1D33] rounded-lg transition-colors shadow-xs"
+              disabled={isSubmitting || !currentSku || !currentLocation}
+              className="px-4 py-2 text-xs font-medium text-white bg-[#162B4C] hover:bg-[#0F1D33] rounded-lg transition-colors shadow-xs disabled:opacity-50"
             >
-              Record Opening Stock
+              {isSubmitting ? "Recording..." : "Record Opening Stock"}
             </button>
           </div>
         </form>

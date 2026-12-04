@@ -25,6 +25,35 @@ function sanitizeFilename(name: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  const uploadedPaths: string[] = [];
+  const bucket = getApplicationsBucket();
+  let storageClient: ReturnType<typeof createSupabaseAdminClient> | null = null;
+  let dbUpdated = false;
+
+  async function cleanupNewUploads(reason: string) {
+    if (dbUpdated || uploadedPaths.length === 0 || !storageClient) {
+      return;
+    }
+
+    try {
+      const { error: removeError } = await storageClient.storage
+        .from(bucket)
+        .remove(uploadedPaths);
+
+      if (removeError) {
+        console.error(
+          `[application-response] Failed to clean up orphaned uploads (${reason}):`,
+          { bucket, paths: uploadedPaths, error: removeError }
+        );
+      }
+    } catch (cleanupErr) {
+      console.error(
+        `[application-response] Unexpected error cleaning up orphaned uploads (${reason}):`,
+        { bucket, paths: uploadedPaths, error: cleanupErr }
+      );
+    }
+  }
+
   try {
     const supabase = await createSupabaseServerClient();
     const {
@@ -91,8 +120,11 @@ export async function POST(request: NextRequest) {
 
     const uploadedDocs: Array<Record<string, unknown>> = [];
     if (rawFiles.length > 0) {
-      const supabaseAdmin = createSupabaseAdminClient();
-      const bucket = getApplicationsBucket();
+      const validatedFiles: Array<{
+        file: File;
+        buffer: Buffer;
+        detectedMimeType: string;
+      }> = [];
 
       for (const file of rawFiles) {
         if (
@@ -126,27 +158,40 @@ export async function POST(request: NextRequest) {
           );
         }
 
+        validatedFiles.push({
+          file,
+          buffer,
+          detectedMimeType: validation.detectedMimeType,
+        });
+      }
+
+      const supabaseAdmin = createSupabaseAdminClient();
+      storageClient = supabaseAdmin;
+
+      for (const { file, buffer, detectedMimeType } of validatedFiles) {
         const storagePath = `responses/${application.id}/${Date.now()}-${sanitizeFilename(file.name)}`;
         const { error: uploadError } = await supabaseAdmin.storage
           .from(bucket)
           .upload(storagePath, buffer, {
-            contentType: validation.detectedMimeType,
+            contentType: detectedMimeType,
             upsert: false,
           });
 
         if (uploadError) {
+          await cleanupNewUploads("upload_error");
           return NextResponse.json(
             { error: `Failed to upload "${file.name}": ${uploadError.message}` },
             { status: 500 }
           );
         }
 
+        uploadedPaths.push(storagePath);
         uploadedDocs.push({
           docType: "ADDITIONAL_INFO_DOCUMENT",
           label: "Additional Information Document",
           fileName: file.name,
-          mimeType: validation.detectedMimeType,
-          contentType: validation.detectedMimeType,
+          mimeType: detectedMimeType,
+          contentType: detectedMimeType,
           sizeBytes: file.size,
           bucket,
           storagePath,
@@ -185,6 +230,7 @@ export async function POST(request: NextRequest) {
         documentsJson: nextJson as Prisma.InputJsonValue,
       },
     });
+    dbUpdated = true;
 
     await recordPlatformAuditLog({
       actorUserId: null,
@@ -205,6 +251,7 @@ export async function POST(request: NextRequest) {
       uploadedDocumentsCount: uploadedDocs.length,
     });
   } catch (err) {
+    await cleanupNewUploads("request_error");
     console.error("[application-response] Error:", err);
     return NextResponse.json(
       { error: "Unable to submit your response. Please try again." },

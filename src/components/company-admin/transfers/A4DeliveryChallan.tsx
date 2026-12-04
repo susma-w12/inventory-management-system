@@ -1,8 +1,6 @@
 "use client";
 
 import React from "react";
-import { MOCK_BUSINESS } from "@/lib/mockData";
-
 export interface A4ChallanLineItem {
   variantId: string;
   skuCode: string;
@@ -15,6 +13,9 @@ export interface A4ChallanLineItem {
 export interface A4DeliveryChallanProps {
   challanNumber: string;
   dispatchDate: string;
+  companyName?: string;
+  companyPanVat?: string;
+  companyAddress?: string;
   sourceWarehouseName: string;
   sourceWarehouseCode: string;
   sourceWarehouseAddress: string;
@@ -30,6 +31,9 @@ export interface A4DeliveryChallanProps {
 export function A4DeliveryChallan({
   challanNumber,
   dispatchDate,
+  companyName = "Himalayan FMCG",
+  companyPanVat = "—",
+  companyAddress = "Kathmandu, Nepal",
   sourceWarehouseName,
   sourceWarehouseCode,
   sourceWarehouseAddress,
@@ -57,13 +61,13 @@ export function A4DeliveryChallan({
         <div className="flex items-start justify-between border-b-2 border-slate-800 pb-5 mb-8">
           <div className="space-y-1 max-w-[420px]">
             <div className="text-lg font-extrabold text-slate-900 tracking-tight uppercase">
-              Himalayan FMCG
+              {companyName}
             </div>
             <p className="text-[11px] font-semibold text-slate-700">
-              {MOCK_BUSINESS.Name}
+              {companyName}
             </p>
             <div className="text-[11px] text-slate-600 leading-normal">
-              <div>Balaju Industrial District, Ward No. 16, Kathmandu, Nepal</div>
+              <div>{companyAddress}</div>
               <div>
                 Dispatch Node: {sourceWarehouseName || "—"} ({sourceWarehouseCode || "—"})
               </div>
@@ -74,7 +78,7 @@ export function A4DeliveryChallan({
             <div className="pt-1 text-[11px]">
               <span className="font-semibold text-slate-800">Company PAN:</span>{" "}
               <span className="font-mono font-bold tracking-wider text-slate-900">
-                {MOCK_BUSINESS.PAN_VAT}
+                {companyPanVat}
               </span>
             </div>
           </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useMemo } from "react";
 import {
   MoreHorizontal,
   FileText,
@@ -8,17 +9,21 @@ import {
   CheckCircle2,
   Truck,
   ShieldAlert,
+  PackageCheck,
 } from "lucide-react";
-import { Transfer, TransferLine } from "@/types";
+import type {
+  CompanyTransferLineItem,
+  CompanyTransferListItem,
+} from "@/lib/company-admin/transfers";
 import { formatNepalDate } from "@/lib/utils";
-import { MOCK_LOCATIONS, MOCK_VARIANT_UNITS } from "@/lib/mockData";
 import { Badge } from "@/components/ui/badge";
 
 interface TransferTableProps {
-  transfers: Transfer[];
-  transferLines: TransferLine[];
-  onViewLinesClick: (transfer: Transfer) => void;
-  onViewDiscrepancyClick?: (transfer: Transfer) => void;
+  transfers: CompanyTransferListItem[];
+  transferLines: CompanyTransferLineItem[];
+  onViewLinesClick: (transfer: CompanyTransferListItem) => void;
+  onViewDiscrepancyClick?: (transfer: CompanyTransferListItem) => void;
+  onConfirmReceiptClick?: (transfer: CompanyTransferListItem) => void;
 }
 
 export function TransferTable({
@@ -26,9 +31,10 @@ export function TransferTable({
   transferLines,
   onViewLinesClick,
   onViewDiscrepancyClick,
+  onConfirmReceiptClick,
 }: TransferTableProps) {
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-  const currentDate = new Date("2026-11-19T00:00:00Z");
+  const currentDate = useMemo(() => new Date(), []);
 
   const getDaysInTransit = (dispatchedAt: string) => {
     const dispatchDate = new Date(dispatchedAt);
@@ -36,16 +42,8 @@ export function TransferTable({
     return Math.max(1, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
   };
 
-  const getLocation = (id: string) =>
-    MOCK_LOCATIONS.find((l) => l.Location_ID === id);
-
   const getLinesForTransfer = (transferId: string) =>
     transferLines.filter((tl) => tl.Transfer_ID === transferId);
-
-  const getVariantPackaging = (variantId: string) => {
-    const u = MOCK_VARIANT_UNITS.find((unit) => unit.Variant_ID === variantId);
-    return u?.Factor_To_Base || 24;
-  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
@@ -76,15 +74,13 @@ export function TransferTable({
               </tr>
             ) : (
               transfers.map((t) => {
-                const fromLoc = getLocation(t.From_Location_ID);
-                const toLoc = getLocation(t.To_Location_ID);
                 const lines = getLinesForTransfer(t.Transfer_ID);
                 const daysInTransit = getDaysInTransit(t.Dispatched_At);
                 const isMenuOpen = activeMenuId === t.Transfer_ID;
 
                 const skuCount = new Set(lines.map((l) => l.Variant_ID)).size || (lines.length > 0 ? lines.length : 1);
                 const totalCases = lines.reduce((acc, l) => {
-                  const factor = getVariantPackaging(l.Variant_ID);
+                  const factor = l.factorToBase || 24;
                   return acc + Math.floor(l.Dispatched_Qty / factor);
                 }, 0);
 
@@ -95,7 +91,7 @@ export function TransferTable({
                   >
                     {/* Transfer ID */}
                     <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
-                      {t.Transfer_ID.toUpperCase()}
+                      {t.Transfer_ID.slice(0, 8).toUpperCase()}
                     </td>
 
                     {/* Reference No */}
@@ -105,12 +101,12 @@ export function TransferTable({
 
                     {/* Origin */}
                     <td className="py-3.5 px-4 font-medium text-slate-900">
-                      {fromLoc?.Name || t.From_Location_ID}
+                      {t.fromWarehouseName || t.From_Location_ID}
                     </td>
 
                     {/* Destination */}
                     <td className="py-3.5 px-4 font-medium text-slate-900">
-                      {toLoc?.Name || t.To_Location_ID}
+                      {t.toWarehouseName || t.To_Location_ID}
                     </td>
 
                     {/* Dispatched Date (No calendar icon) */}
@@ -202,6 +198,19 @@ export function TransferTable({
                               >
                                 <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
                                 Inspect Discrepancy Report
+                              </button>
+                            )}
+
+                            {t.Status === "pending" && t.transferKind === "internal" && onConfirmReceiptClick && (
+                              <button
+                                onClick={() => {
+                                  setActiveMenuId(null);
+                                  onConfirmReceiptClick(t);
+                                }}
+                                className="w-full px-3.5 py-2 text-xs text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 font-medium"
+                              >
+                                <PackageCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                Confirm Internal Receipt
                               </button>
                             )}
 

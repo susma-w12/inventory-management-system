@@ -2,16 +2,24 @@
 
 import React, { useState, useEffect } from "react";
 import { Boxes } from "lucide-react";
+import type { VariantStatus } from "@/generated/prisma/enums";
 import { Modal } from "@/components/ui/Modal";
-import { Product, ProductVariant, VariantUnit } from "@/types";
+import type {
+  CatalogActionResult,
+  CatalogProductItem,
+  CatalogVariantItem,
+  VariantMutationPayload,
+} from "@/lib/company-admin/catalog";
 
 interface AddVariantModalProps {
   isOpen: boolean;
   onClose: () => void;
-  product: Product | null;
-  initialVariant?: ProductVariant | null;
-  initialUnit?: VariantUnit | null;
-  onSubmit: (variantData: ProductVariant, unitData: VariantUnit) => void;
+  product: CatalogProductItem | null;
+  initialVariant?: CatalogVariantItem | null;
+  onSubmit: (
+    payload: VariantMutationPayload,
+    editingVariantId?: string
+  ) => Promise<CatalogActionResult<CatalogVariantItem>>;
 }
 
 export function AddVariantModal({
@@ -19,7 +27,6 @@ export function AddVariantModal({
   onClose,
   product,
   initialVariant,
-  initialUnit,
   onSubmit,
 }: AddVariantModalProps) {
   const [variantName, setVariantName] = useState("");
@@ -28,27 +35,32 @@ export function AddVariantModal({
   const [baseUnit, setBaseUnit] = useState("piece");
   const [caseUnitName, setCaseUnitName] = useState("Case");
   const [factorToBase, setFactorToBase] = useState(24);
-  const [sizeValue, setSizeValue] = useState<number | "">(70);
+  const [sizeValue, setSizeValue] = useState<number | "">("");
   const [sizeUnit, setSizeUnit] = useState("g");
   const [shelfLifeDays, setShelfLifeDays] = useState<number | "">(270);
-  const [mrp, setMrp] = useState<number | "">(30);
-  const [tradePrice, setTradePrice] = useState<number | "">(25);
-  const [status, setStatus] = useState<"active" | "discontinued">("active");
+  const [mrp, setMrp] = useState<number | "">("");
+  const [tradePrice, setTradePrice] = useState<number | "">("");
+  const [status, setStatus] = useState<VariantStatus>("ACTIVE");
+  const [formError, setFormError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (initialVariant && isOpen) {
-      setVariantName(initialVariant.Variant_Name);
-      setSkuCode(initialVariant.SKU_Code);
-      setBarcode(initialVariant.Barcode || "");
-      setBaseUnit(initialVariant.Base_Unit);
-      setCaseUnitName(initialUnit?.Unit_Name || "Case");
-      setFactorToBase(initialUnit?.Factor_To_Base || 24);
-      setSizeValue(initialVariant.Size_Value ?? "");
-      setSizeUnit(initialVariant.Size_Unit || "g");
-      setShelfLifeDays(initialVariant.Shelf_Life_Days ?? 365);
-      setMrp(initialVariant.MRP ?? "");
-      setTradePrice(initialVariant.Trade_Price ?? "");
-      setStatus((initialVariant.Status as "active" | "discontinued") || "active");
+      const primaryUnit = initialVariant.units[0];
+      setVariantName(initialVariant.variantName);
+      setSkuCode(initialVariant.skuCode);
+      setBarcode(initialVariant.barcode || "");
+      setBaseUnit(initialVariant.baseUnit);
+      setCaseUnitName(primaryUnit?.unitName || "Case");
+      setFactorToBase(primaryUnit?.factorToBase || 24);
+      setSizeValue(initialVariant.sizeValue ?? "");
+      setSizeUnit(initialVariant.sizeUnit || "g");
+      setShelfLifeDays(initialVariant.shelfLifeDays ?? "");
+      setMrp(initialVariant.mrp ?? "");
+      setTradePrice(initialVariant.tradePrice ?? "");
+      setStatus(initialVariant.status);
+      setFormError("");
+      setIsSubmitting(false);
     } else if (!initialVariant && isOpen && product) {
       setVariantName("");
       setSkuCode("");
@@ -56,68 +68,84 @@ export function AddVariantModal({
       setBaseUnit("piece");
       setCaseUnitName("Case");
       setFactorToBase(24);
-      setSizeValue(70);
+      setSizeValue("");
       setSizeUnit("g");
       setShelfLifeDays(270);
       setMrp("");
       setTradePrice("");
-      setStatus("active");
+      setStatus("ACTIVE");
+      setFormError("");
+      setIsSubmitting(false);
     }
-  }, [initialVariant, initialUnit, isOpen, product]);
+  }, [initialVariant, isOpen, product]);
 
   if (!product) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!variantName.trim() || !skuCode.trim()) return;
+    setFormError("");
 
-    const variantId =
-      initialVariant?.Variant_ID || `var-${Date.now().toString().slice(-4)}`;
+    if (!variantName.trim() || !skuCode.trim()) {
+      setFormError("Variant Name and SKU Code are required.");
+      return;
+    }
 
-    const variantPayload: ProductVariant = {
-      Variant_ID: variantId,
-      Business_ID: "bus-001",
-      Product_ID: product.Product_ID,
-      SKU_Code: skuCode.trim().toUpperCase(),
-      Variant_Name: variantName.trim(),
-      Barcode: barcode.trim() || null,
-      Base_Unit: baseUnit.trim().toLowerCase(),
-      Size_Value: sizeValue !== "" ? Number(sizeValue) : null,
-      Size_Unit: sizeUnit.trim(),
-      Shelf_Life_Days: shelfLifeDays !== "" ? Number(shelfLifeDays) : null,
-      MRP: mrp !== "" ? Number(mrp) : null,
-      Trade_Price: tradePrice !== "" ? Number(tradePrice) : null,
-      Status: status,
-      Created_At: initialVariant?.Created_At || new Date().toISOString(),
-    };
+    setIsSubmitting(true);
+    try {
+      const res = await onSubmit(
+        {
+          productId: product.id,
+          variantName: variantName.trim(),
+          skuCode: skuCode.trim().toUpperCase(),
+          barcode: barcode.trim() || null,
+          baseUnit: baseUnit.trim().toLowerCase(),
+          caseUnitName: caseUnitName.trim() || "Case",
+          factorToBase: Number(factorToBase) || 1,
+          sizeValue: sizeValue !== "" ? Number(sizeValue) : null,
+          sizeUnit: sizeValue !== "" ? sizeUnit.trim() || null : null,
+          shelfLifeDays: shelfLifeDays !== "" ? Number(shelfLifeDays) : null,
+          mrp: mrp !== "" ? Number(mrp) : null,
+          tradePrice: tradePrice !== "" ? Number(tradePrice) : null,
+          status,
+        },
+        initialVariant?.id
+      );
 
-    const unitPayload: VariantUnit = {
-      Unit_ID: initialUnit?.Unit_ID || `vu-${variantId}-case`,
-      Variant_ID: variantId,
-      Unit_Name: caseUnitName.trim() || "Case",
-      Factor_To_Base: Number(factorToBase) || 1,
-    };
+      if (!res.ok) {
+        setFormError(res.error || "Unable to save variant.");
+        return;
+      }
 
-    onSubmit(variantPayload, unitPayload);
-    onClose();
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => !isSubmitting && onClose()}
       title={
         <div className="flex items-center gap-2">
           <Boxes className="w-5 h-5 text-slate-700" />
           <span className="font-semibold text-slate-900">
-            {initialVariant ? `Edit Variant: ${initialVariant.Variant_Name}` : "Add SKU Variant"}
+            {initialVariant
+              ? `Edit Variant: ${initialVariant.variantName}`
+              : "Add SKU Variant"}
           </span>
         </div>
       }
-      description={`Product: ${product.Name} (${product.Brand})`}
+      description={`Product: ${product.name} (${product.brand})`}
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        {formError && (
+          <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+            {formError}
+          </div>
+        )}
+
         {/* Name and SKU */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -166,7 +194,8 @@ export function AddVariantModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Base Unit (Inventory Count) <span className="text-red-500">*</span>
+              Base Unit (Inventory Count){" "}
+              <span className="text-red-500">*</span>
             </label>
             <select
               value={baseUnit}
@@ -233,9 +262,12 @@ export function AddVariantModal({
             <input
               type="number"
               min={0}
+              step="0.01"
               placeholder="e.g. 30"
               value={mrp}
-              onChange={(e) => setMrp(e.target.value === "" ? "" : Number(e.target.value))}
+              onChange={(e) =>
+                setMrp(e.target.value === "" ? "" : Number(e.target.value))
+              }
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium"
             />
           </div>
@@ -247,9 +279,14 @@ export function AddVariantModal({
             <input
               type="number"
               min={0}
+              step="0.01"
               placeholder="e.g. 25"
               value={tradePrice}
-              onChange={(e) => setTradePrice(e.target.value === "" ? "" : Number(e.target.value))}
+              onChange={(e) =>
+                setTradePrice(
+                  e.target.value === "" ? "" : Number(e.target.value)
+                )
+              }
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium"
             />
           </div>
@@ -263,7 +300,11 @@ export function AddVariantModal({
               min={1}
               placeholder="e.g. 270"
               value={shelfLifeDays}
-              onChange={(e) => setShelfLifeDays(e.target.value === "" ? "" : Number(e.target.value))}
+              onChange={(e) =>
+                setShelfLifeDays(
+                  e.target.value === "" ? "" : Number(e.target.value)
+                )
+              }
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium"
             />
           </div>
@@ -276,11 +317,11 @@ export function AddVariantModal({
           </label>
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value as "active" | "discontinued")}
+            onChange={(e) => setStatus(e.target.value as VariantStatus)}
             className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium"
           >
-            <option value="active">Active</option>
-            <option value="discontinued">Discontinued</option>
+            <option value="ACTIVE">Active (Orderable)</option>
+            <option value="DISCONTINUED">Discontinued (Not Orderable)</option>
           </select>
         </div>
 
@@ -288,16 +329,22 @@ export function AddVariantModal({
         <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="px-3.5 py-1.5 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 font-medium transition-colors"
+            className="px-3.5 py-1.5 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 font-medium transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="px-4 py-1.5 bg-[#162B4C] text-white rounded-lg hover:bg-[#0F1D33] font-medium shadow-2xs transition-colors"
+            disabled={isSubmitting}
+            className="px-4 py-1.5 bg-[#162B4C] text-white rounded-lg hover:bg-[#0F1D33] font-medium shadow-2xs transition-colors disabled:opacity-60"
           >
-            {initialVariant ? "Save Changes" : "Create Variant"}
+            {isSubmitting
+              ? "Saving..."
+              : initialVariant
+              ? "Save Changes"
+              : "Create Variant"}
           </button>
         </div>
       </form>

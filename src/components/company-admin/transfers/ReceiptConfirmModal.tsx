@@ -3,14 +3,13 @@
 import React, { useState } from "react";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { Transfer } from "@/types";
-import { MOCK_LOCATIONS } from "@/lib/mockData";
+import type { CompanyTransferListItem } from "@/lib/company-admin/transfers";
 import { formatNepalDate } from "@/lib/utils";
 
 interface ReceiptConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
-  transfer: Transfer | null;
+  transfer: CompanyTransferListItem | null;
   onConfirm: (data: {
     isException: boolean;
     reason?: string;
@@ -29,9 +28,6 @@ export function ReceiptConfirmModal({
   const [exceptionQtyCases, setExceptionQtyCases] = useState<number>(1);
 
   if (!transfer) return null;
-
-  const getLocation = (id: string) =>
-    MOCK_LOCATIONS.find((l) => l.Location_ID === id);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +49,7 @@ export function ReceiptConfirmModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="p-3 bg-gray-50 rounded-xl text-xs space-y-1">
           <div className="font-bold text-gray-900">
-            Destination: {getLocation(transfer.To_Location_ID)?.Name}
+            Destination: {transfer.toWarehouseName}
           </div>
           <div className="text-gray-500">
             Dispatched Date: {formatNepalDate(transfer.Dispatched_At)}

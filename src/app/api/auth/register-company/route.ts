@@ -268,25 +268,22 @@ export async function POST(request: Request) {
     const origin =
       process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
 
-    // Create Supabase Auth user & generate email verification link
+    // Create Supabase Auth user (auto-confirmed; dashboard access remains gated on Platform Admin approval)
     const supabaseAdmin = createSupabaseAdminClient();
-    const { data: linkData, error: authError } =
-      await supabaseAdmin.auth.admin.generateLink({
-        type: "signup",
+    const { data: authData, error: authError } =
+      await supabaseAdmin.auth.admin.createUser({
         email: adminEmail,
         password,
-        options: {
-          data: {
-            firstName: adminFirstName,
-            lastName: adminLastName,
-            role: "COMPANY_ADMIN",
-            pendingCompanyApplication: true,
-          },
-          redirectTo: `${origin}/auth/callback`,
+        email_confirm: true,
+        user_metadata: {
+          firstName: adminFirstName,
+          lastName: adminLastName,
+          role: "COMPANY_ADMIN",
+          pendingCompanyApplication: true,
         },
       });
 
-    if (authError || !linkData?.user) {
+    if (authError || !authData?.user) {
       const msg = authError?.message || "Failed to provision authentication account.";
       const isDuplicate = msg.toLowerCase().includes("already");
       return NextResponse.json(
@@ -330,7 +327,7 @@ export async function POST(request: Request) {
               email: contactPersonEmail || adminEmail,
             },
             adminAccount: {
-              supabaseUserId: linkData.user.id,
+              supabaseUserId: authData.user.id,
               firstName: adminFirstName,
               lastName: adminLastName,
               email: adminEmail,
@@ -351,11 +348,11 @@ export async function POST(request: Request) {
       });
     } catch (dbErr) {
       // Roll back the newly created Supabase Auth user if DB insert fails
-      await supabaseAdmin.auth.admin.deleteUser(linkData.user.id);
+      await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
       throw dbErr;
     }
 
-    // Send transactional emails via Resend
+    // Send transactional emails via Resend (non-blocking)
     await Promise.allSettled([
       sendCompanyApplicationReceivedEmail({
         to: adminEmail,
@@ -363,7 +360,6 @@ export async function POST(request: Request) {
         companyName: organizationName,
         panVat,
         applicationId: application.id,
-        verificationUrl: linkData.properties?.action_link ?? null,
       }),
       sendPlatformAdminNewApplicationAlert({
         companyName: organizationName,

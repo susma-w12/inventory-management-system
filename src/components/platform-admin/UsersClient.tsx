@@ -309,7 +309,10 @@ export function UsersClient({
                     </td>
                     <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
                       {user.lastLoginAt
-                        ? new Date(user.lastLoginAt).toLocaleDateString()
+                        ? new Date(user.lastLoginAt).toLocaleString(undefined, {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })
                         : "Never"}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -392,7 +395,13 @@ export function UsersClient({
                   <dt className="inline text-slate-400">Last Login: </dt>
                   <dd className="inline">
                     {selectedUser.lastLoginAt
-                      ? new Date(selectedUser.lastLoginAt).toLocaleString()
+                      ? new Date(selectedUser.lastLoginAt).toLocaleString(
+                          undefined,
+                          {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          }
+                        )
                       : "Never"}
                   </dd>
                 </div>

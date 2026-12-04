@@ -2,22 +2,19 @@
 
 import React from "react";
 import { PackageCheck } from "lucide-react";
-import { Transfer, TransferLine } from "@/types";
+import type {
+  CompanyTransferLineItem,
+  CompanyTransferListItem,
+} from "@/lib/company-admin/transfers";
 import { Sheet } from "@/components/ui/Sheet";
 import { Badge } from "@/components/ui/badge";
-import {
-  MOCK_LOCATIONS,
-  MOCK_VARIANTS,
-  MOCK_VARIANT_UNITS,
-  MOCK_BATCHES,
-} from "@/lib/mockData";
 import { formatFMCGQuantity, formatNepalDate } from "@/lib/utils";
 
 interface TransferLinesSheetProps {
   isOpen: boolean;
   onClose: () => void;
-  transfer: Transfer | null;
-  transferLines: TransferLine[];
+  transfer: CompanyTransferListItem | null;
+  transferLines: CompanyTransferLineItem[];
 }
 
 export function TransferLinesSheet({
@@ -28,21 +25,7 @@ export function TransferLinesSheet({
 }: TransferLinesSheetProps) {
   if (!transfer) return null;
 
-  const getLocation = (id: string) =>
-    MOCK_LOCATIONS.find((l) => l.Location_ID === id);
-
   const lines = transferLines.filter((tl) => tl.Transfer_ID === transfer.Transfer_ID);
-
-  const getVariantPackaging = (variantId: string) => {
-    const v = MOCK_VARIANTS.find((item) => item.Variant_ID === variantId);
-    const u = MOCK_VARIANT_UNITS.find((unit) => unit.Variant_ID === variantId);
-    return {
-      variant: v,
-      factor: u?.Factor_To_Base || 24,
-      caseUnit: u?.Unit_Name || "Case",
-      baseUnit: v?.Base_Unit || "Piece",
-    };
-  };
 
   return (
     <Sheet
@@ -62,13 +45,13 @@ export function TransferLinesSheet({
           <div className="flex items-center justify-between">
             <span className="text-gray-500 font-medium">From (Source Depot):</span>
             <span className="font-bold text-gray-900">
-              {getLocation(transfer.From_Location_ID)?.Name}
+              {transfer.fromWarehouseName}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-gray-500 font-medium">To (Distributor WH):</span>
+            <span className="text-gray-500 font-medium">To (Destination):</span>
             <span className="font-bold text-gray-900">
-              {getLocation(transfer.To_Location_ID)?.Name}
+              {transfer.toWarehouseName}
             </span>
           </div>
           <div className="flex items-center justify-between">
@@ -93,10 +76,9 @@ export function TransferLinesSheet({
           </h4>
 
           {lines.map((line) => {
-            const { variant, factor, caseUnit, baseUnit } = getVariantPackaging(
-              line.Variant_ID
-            );
-            const batch = MOCK_BATCHES.find((b) => b.Batch_ID === line.Batch_ID);
+            const factor = line.factorToBase || 24;
+            const caseUnit = line.caseUnit || "Case";
+            const baseUnit = line.baseUnit || "Piece";
 
             return (
               <div
@@ -106,10 +88,10 @@ export function TransferLinesSheet({
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="font-bold text-sm text-gray-900">
-                      {variant?.Variant_Name}
+                      {line.variantName}
                     </div>
                     <div className="text-[11px] text-gray-500 font-mono mt-0.5">
-                      SKU: {variant?.SKU_Code} &bull; Batch: {batch?.Batch_Code || "N/A"}
+                      SKU: {line.skuCode} &bull; Batch: {line.batchCode || "N/A"}
                     </div>
                   </div>
                   <Badge variant="info">

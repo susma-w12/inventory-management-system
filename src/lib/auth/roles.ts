@@ -51,6 +51,21 @@ export function getDashboardPathForRole(role: UserRole): string {
   return ROLE_DASHBOARD_MAP[role];
 }
 
+export function resolveSafeRedirectForRole(
+  role: UserRole,
+  nextPath: string | null | undefined
+): string {
+  const roleHome = getDashboardPathForRole(role);
+  if (!nextPath || !nextPath.startsWith("/") || nextPath.startsWith("//")) {
+    return roleHome;
+  }
+  const pathname = nextPath.split(/[?#]/)[0];
+  if (pathname === roleHome || pathname.startsWith(`${roleHome}/`)) {
+    return nextPath;
+  }
+  return roleHome;
+}
+
 export function isRoleCompatibleWithOrg(
   role: UserRole,
   orgType: OrganizationType | null | undefined

@@ -289,3 +289,77 @@ export async function sendPasswordResetEmail(params: {
     html,
   });
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export async function sendSalesmanInvitationEmail(params: {
+  to: string;
+  salesmanName: string;
+  distributorName: string;
+  salesmanCode: string;
+  assignedBeatName: string | null;
+  invitationUrl: string;
+  expiresAt: Date;
+}) {
+  const safeName = escapeHtml(params.salesmanName || "Team Member");
+  const safeDistributor = escapeHtml(params.distributorName);
+  const safeCode = escapeHtml(params.salesmanCode);
+  const safeBeat = params.assignedBeatName ? escapeHtml(params.assignedBeatName) : "Unassigned";
+  const expiryLabel = params.expiresAt.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+  const html = wrapEmailLayout(
+    "You're Invited to Join NEXORA Salesman Portal",
+    `
+      <p style="font-size: 13px; color: #334155; line-height: 1.6; margin: 0 0 14px 0;">
+        Hello ${safeName},
+      </p>
+      <p style="font-size: 13px; color: #334155; line-height: 1.6; margin: 0 0 16px 0;">
+        <strong>${safeDistributor}</strong> has invited you to activate your field salesman account on the NEXORA Inventory &amp; Distribution Platform.
+      </p>
+      <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 18px;">
+        <tr>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #E2E5EF; color: #64748B;">Distributor</td>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #E2E5EF; font-weight: 600;">${safeDistributor}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #E2E5EF; color: #64748B;">Salesman Code</td>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #E2E5EF; font-weight: 600; font-family: monospace;">${safeCode}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #E2E5EF; color: #64748B;">Assigned Beat</td>
+          <td style="padding: 8px 10px; border-bottom: 1px solid #E2E5EF; font-weight: 600;">${safeBeat}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 10px; color: #64748B;">Link Expires</td>
+          <td style="padding: 8px 10px; font-weight: 600;">${escapeHtml(expiryLabel)}</td>
+        </tr>
+      </table>
+      <div style="margin: 20px 0;">
+        <a href="${params.invitationUrl}" style="display: inline-block; background-color: #22A2EA; color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none; padding: 10px 18px; border-radius: 6px;">
+          Accept Invitation &amp; Set Password
+        </a>
+      </div>
+      <p style="font-size: 12px; color: #64748B; line-height: 1.5; margin: 0;">
+        If the button above does not work, copy and paste this link into your browser:<br />
+        <span style="word-break: break-all; font-family: monospace; color: #334155;">${escapeHtml(params.invitationUrl)}</span>
+      </p>
+    `
+  );
+
+  return sendEmail({
+    to: params.to,
+    subject: `Invitation to join ${params.distributorName} on NEXORA`,
+    html,
+  });
+}

@@ -1,0 +1,116 @@
+import { prisma } from "@/lib/prisma";
+import type { AuthUserProfile } from "@/lib/auth/session";
+
+export interface SalesmanPortalProfileData {
+  id: string;
+  name: string;
+  firstName: string;
+  lastName: string;
+  salesmanCode: string;
+  phone: string;
+  email: string;
+  assignedBeat: string;
+  distributorName: string;
+  distributorCode: string;
+  distributorLocation: string;
+  distributorPhone: string;
+  joinedDate: string;
+  ordersThisMonth: number;
+  totalCasesBooked: number;
+}
+
+export async function getSalesmanPortalProfile(
+  authUser: AuthUserProfile
+): Promise<SalesmanPortalProfileData> {
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const [dbUser, org, monthlyOrders] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: authUser.id },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        employeeCode: true,
+        createdAt: true,
+        salesmanProfile: {
+          select: {
+            salesmanCode: true,
+            dateJoined: true,
+            assignedBeat: {
+              select: { name: true },
+            },
+          },
+        },
+      },
+    }),
+    authUser.organizationId
+      ? prisma.organization.findUnique({
+          where: { id: authUser.organizationId },
+          select: {
+            name: true,
+            code: true,
+            address: true,
+            city: true,
+            phone: true,
+          },
+        })
+      : Promise.resolve(null),
+    authUser.organizationId
+      ? prisma.retailerOrder.findMany({
+          where: {
+            organizationId: authUser.organizationId,
+            salesmanId: authUser.id,
+            orderDate: { gte: startOfMonth },
+            status: { not: "CANCELLED" },
+          },
+          select: { totalCases: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const firstName = dbUser?.firstName ?? authUser.firstName;
+  const lastName = dbUser?.lastName ?? authUser.lastName;
+  const fullName = [firstName, lastName]
+    .filter((p) => p && p !== "-")
+    .join(" ")
+    .trim();
+
+  const locationParts = [org?.address, org?.city].filter(Boolean);
+  const totalCases = monthlyOrders.reduce(
+    (sum, o) => sum + Number(o.totalCases),
+    0
+  );
+
+  return {
+    id: authUser.id,
+    name: fullName || authUser.email,
+    firstName,
+    lastName,
+    salesmanCode:
+      dbUser?.salesmanProfile?.salesmanCode ??
+      dbUser?.employeeCode ??
+      authUser.employeeCode ??
+      "SM-000",
+    phone: dbUser?.phone ?? authUser.phone ?? "—",
+    email: dbUser?.email ?? authUser.email,
+    assignedBeat: dbUser?.salesmanProfile?.assignedBeat?.name ?? "Unassigned",
+    distributorName: org?.name ?? authUser.organization?.name ?? "Distributor",
+    distributorCode: org?.code ?? authUser.organization?.code ?? "—",
+    distributorLocation:
+      locationParts.length > 0 ? locationParts.join(", ") : "—",
+    distributorPhone: org?.phone ?? "—",
+    joinedDate: (
+      dbUser?.salesmanProfile?.dateJoined ??
+      dbUser?.createdAt ??
+      new Date()
+    )
+      .toISOString()
+      .split("T")[0],
+    ordersThisMonth: monthlyOrders.length,
+    totalCasesBooked: Math.round(totalCases),
+  };
+}

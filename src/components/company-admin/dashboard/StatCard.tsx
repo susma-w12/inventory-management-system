@@ -1,15 +1,25 @@
 "use client";
 
 import React from "react";
+import { Package, Truck, Inbox, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+export type StatCardIconName = "package" | "truck" | "inbox" | "alert-triangle";
+
+const ICON_MAP: Record<StatCardIconName, React.ComponentType<{ className?: string }>> = {
+  package: Package,
+  truck: Truck,
+  inbox: Inbox,
+  "alert-triangle": AlertTriangle,
+};
 
 interface StatCardProps {
   title: string;
   value: string;
   subtitle: string;
   subtitleColor?: "slate" | "red" | "amber" | "emerald";
-  icon: React.ComponentType<{ className?: string }>;
+  iconName: StatCardIconName;
   iconColor?: string;
 }
 
@@ -18,9 +28,10 @@ export function StatCard({
   value,
   subtitle,
   subtitleColor = "slate",
-  icon: Icon,
+  iconName,
   iconColor = "text-slate-400",
 }: StatCardProps) {
+  const Icon = ICON_MAP[iconName];
   const subtitleColorClasses = {
     slate: "text-slate-500",
     red: "text-red-600 font-medium",

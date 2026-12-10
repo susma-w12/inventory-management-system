@@ -1,12 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import {
-  Package,
-  Truck,
-  Inbox,
-  AlertTriangle,
-  ArrowRight,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { StatCard } from "@/components/company-admin/dashboard/StatCard";
 import { SalesChart } from "@/components/company-admin/dashboard/SalesChart";
 import { NodeDistributionChart } from "@/components/company-admin/dashboard/NodeDistributionChart";
@@ -68,28 +62,28 @@ export default async function CompanyAdminDashboard() {
           value={`${data.totalNetworkUnits.toLocaleString()} Units`}
           subtitle={formatShortValuation(data.totalStockValueNpr)}
           subtitleColor="slate"
-          icon={Package}
+          iconName="package"
         />
         <StatCard
           title="Active Transfers"
           value={`${data.activeTransfersCount} In Transit`}
           subtitle={`${data.delayedTransfersCount} Delayed > 3 Days`}
           subtitleColor="slate"
-          icon={Truck}
+          iconName="truck"
         />
         <StatCard
           title="Pending Receipts"
           value={`${data.pendingReceiptsCount} Awaiting`}
           subtitle={`${data.discrepancyReceiptsCount} Discrepancy`}
           subtitleColor="slate"
-          icon={Inbox}
+          iconName="inbox"
         />
         <StatCard
           title="Inventory Alerts"
           value={`${data.inventoryAlertsCount} Total`}
           subtitle={`${data.lowStockAlertsCount} Low Stock | ${data.expiringAlertsCount} Expiring`}
           subtitleColor="slate"
-          icon={AlertTriangle}
+          iconName="alert-triangle"
           iconColor="text-red-500"
         />
       </div>

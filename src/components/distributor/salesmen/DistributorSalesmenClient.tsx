@@ -18,6 +18,7 @@ import {
   Send,
   XCircle,
   Copy,
+  Route,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ import {
   revokeSalesmanInvitationAction,
   updateSalesmanAction,
 } from "@/app/distributor/salesmen/actions";
+import { AssignRouteModal } from "@/components/distributor/salesmen/AssignRouteModal";
 
 function getActivityBadgeVariant(status: UiActivityStatus) {
   switch (status) {
@@ -104,13 +106,24 @@ export function DistributorSalesmenClient({
   const [formPhone, setFormPhone] = useState("");
   const [formEmail, setFormEmail] = useState("");
   const [formDateJoined, setFormDateJoined] = useState("");
-  const [formBeat, setFormBeat] = useState(DEFAULT_BEAT_OPTIONS[0]);
   const [formStatus, setFormStatus] = useState<"Active" | "Inactive">("Active");
   const [formError, setFormError] = useState<string | null>(null);
 
   // View Profile Dialog State
   const [viewingSalesman, setViewingSalesman] =
     useState<DistributorSalesmanItem | null>(null);
+
+  // Assign Route Modal State
+  const [beatOptionsData, setBeatOptionsData] = useState(
+    initialData.beatOptions
+  );
+  const [retailerOptionsData, setRetailerOptionsData] = useState(
+    initialData.retailerOptions
+  );
+  const [isAssignRouteOpen, setIsAssignRouteOpen] = useState(false);
+  const [assignRouteInitialSalesmanId, setAssignRouteInitialSalesmanId] =
+    useState<string | null>(null);
+  const [assignRouteKey, setAssignRouteKey] = useState(0);
 
   // Toast Notification + Optional Invite Link Banner
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -126,6 +139,14 @@ export function DistributorSalesmenClient({
     setSalesmen(data.salesmen);
     setInvitations(data.invitations);
     setDbBeats(data.beats);
+    setBeatOptionsData(data.beatOptions);
+    setRetailerOptionsData(data.retailerOptions);
+  };
+
+  const openAssignRouteModal = (salesmanId?: string | null) => {
+    setAssignRouteInitialSalesmanId(salesmanId ?? null);
+    setAssignRouteKey((k) => k + 1);
+    setIsAssignRouteOpen(true);
   };
 
   const beatOptions = useMemo(() => {
@@ -172,7 +193,11 @@ export function DistributorSalesmenClient({
       if (statusFilter !== "all" && s.activityStatus !== statusFilter) {
         return false;
       }
-      if (beatFilter !== "all" && s.assignedBeat !== beatFilter) {
+      if (
+        beatFilter !== "all" &&
+        !s.assignedBeats.some((b) => b.name === beatFilter) &&
+        s.assignedBeat !== beatFilter
+      ) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -207,7 +232,6 @@ export function DistributorSalesmenClient({
     setFormPhone("");
     setFormEmail("");
     setFormDateJoined(new Date().toISOString().split("T")[0]);
-    setFormBeat(beatOptions[0] ?? DEFAULT_BEAT_OPTIONS[0]);
     setFormStatus("Active");
     setFormError(null);
     setIsFormOpen(true);
@@ -219,11 +243,6 @@ export function DistributorSalesmenClient({
     setFormPhone(salesman.phone === "—" ? "" : salesman.phone);
     setFormEmail(salesman.email);
     setFormDateJoined(salesman.joinedDate);
-    setFormBeat(
-      salesman.assignedBeat === "Unassigned"
-        ? beatOptions[0] ?? DEFAULT_BEAT_OPTIONS[0]
-        : salesman.assignedBeat
-    );
     setFormStatus(
       salesman.activityStatus === "Inactive" ? "Inactive" : "Active"
     );
@@ -263,7 +282,6 @@ export function DistributorSalesmenClient({
         const res = await updateSalesmanAction(editingSalesman.id, {
           fullName: trimmedName,
           phone: trimmedPhone,
-          beatName: formBeat,
           dateJoined,
           activityStatus: formStatus,
         });
@@ -292,7 +310,6 @@ export function DistributorSalesmenClient({
           fullName: trimmedName,
           phone: trimmedPhone,
           email: trimmedEmail,
-          beatName: formBeat,
           dateJoined,
         });
 
@@ -412,15 +429,27 @@ export function DistributorSalesmenClient({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openAddModal}
-          size="sm"
-          className="bg-slate-900 hover:bg-slate-800 text-white shadow-xs text-xs h-9 px-3.5 self-start sm:self-auto"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add Salesman
-        </Button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => openAssignRouteModal()}
+            size="sm"
+            className="border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs text-xs h-9 px-3.5"
+          >
+            <Route className="w-3.5 h-3.5" />
+            Assign Route
+          </Button>
+          <Button
+            type="button"
+            onClick={openAddModal}
+            size="sm"
+            className="bg-slate-900 hover:bg-slate-800 text-white shadow-xs text-xs h-9 px-3.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Salesman
+          </Button>
+        </div>
       </div>
 
       {/* 2. Bento KPI Cards */}
@@ -592,7 +621,17 @@ export function DistributorSalesmenClient({
                     </td>
 
                     <td className="py-3 px-4 text-slate-700 font-medium">
-                      {s.assignedBeat}
+                      <span
+                        title={
+                          s.assignedBeats.length > 0
+                            ? s.assignedBeats.map((b) => b.name).join(", ")
+                            : "No beats assigned"
+                        }
+                        className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium tabular-nums cursor-default"
+                      >
+                        {s.assignedBeats.length}{" "}
+                        {s.assignedBeats.length === 1 ? "Beat" : "Beats"}
+                      </span>
                     </td>
 
                     <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -870,43 +909,20 @@ export function DistributorSalesmenClient({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="salesman-beat"
-                  className="text-xs font-medium text-slate-700 block"
-                >
-                  Assigned Beat / Area
-                </label>
-                <select
-                  id="salesman-beat"
-                  value={formBeat}
-                  onChange={(e) => setFormBeat(e.target.value)}
-                  className="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900"
-                >
-                  {beatOptions.map((beat) => (
-                    <option key={beat} value={beat}>
-                      {beat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="salesman-date-joined"
-                  className="text-xs font-medium text-slate-700 block"
-                >
-                  Date Joined
-                </label>
-                <Input
-                  id="salesman-date-joined"
-                  type="date"
-                  value={formDateJoined}
-                  onChange={(e) => setFormDateJoined(e.target.value)}
-                  className="text-xs h-9 bg-white border-slate-200"
-                />
-              </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="salesman-date-joined"
+                className="text-xs font-medium text-slate-700 block"
+              >
+                Date Joined
+              </label>
+              <Input
+                id="salesman-date-joined"
+                type="date"
+                value={formDateJoined}
+                onChange={(e) => setFormDateJoined(e.target.value)}
+                className="text-xs h-9 bg-white border-slate-200"
+              />
             </div>
 
             {editingSalesman && (
@@ -1086,6 +1102,19 @@ export function DistributorSalesmenClient({
                 </Button>
                 <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const targetId = viewingSalesman.id;
+                    setViewingSalesman(null);
+                    openAssignRouteModal(targetId);
+                  }}
+                  className="text-xs border-slate-200 text-slate-700 h-9"
+                >
+                  Assign Route
+                </Button>
+                <Button
+                  type="button"
                   size="sm"
                   onClick={() => {
                     const target = viewingSalesman;
@@ -1101,6 +1130,25 @@ export function DistributorSalesmenClient({
           )}
         </DialogContent>
       </Dialog>
+
+      <AssignRouteModal
+        key={assignRouteKey}
+        open={isAssignRouteOpen}
+        onOpenChange={setIsAssignRouteOpen}
+        salesmen={salesmen}
+        beatOptions={beatOptionsData}
+        retailerOptions={retailerOptionsData}
+        initialSalesmanId={assignRouteInitialSalesmanId}
+        onSaved={(directory, summary) => {
+          applyDirectoryData(directory);
+          showToast(
+            `Updated route for ${summary.salesmanName}: ${summary.assignedBeatCount} beat(s), ${summary.assignedRetailerCount} retailer(s)` +
+              (summary.reassignedCount > 0
+                ? ` (${summary.reassignedCount} reassigned)`
+                : "")
+          );
+        }}
+      />
     </div>
   );
 }

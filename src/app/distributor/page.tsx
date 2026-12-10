@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import Link from "next/link";
 import {
@@ -14,74 +12,74 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  MOCK_DISTRIBUTOR_RECEIPTS,
-  MOCK_SECONDARY_INVOICES,
-  MOCK_DISTRIBUTOR_PRIMARY_ORDERS,
-  MOCK_DISTRIBUTOR_GODOWN_STOCK,
-  MOCK_FIELD_RETAILER_ORDERS,
-  MOCK_RETAILERS,
-} from "@/lib/mockData";
 import { formatNPR } from "@/lib/utils";
 import { SecondarySalesChart } from "@/components/distributor/dashboard/SecondarySalesChart";
 import { GodownStockBreakdown } from "@/components/distributor/dashboard/GodownStockBreakdown";
 import { OperationsQueueCard } from "@/components/distributor/dashboard/OperationsQueueCard";
 import { InventoryAlertsCard } from "@/components/distributor/dashboard/InventoryAlertsCard";
+import { getDistributorDashboardData } from "@/lib/distributor/dashboard";
+import { requireDistributorAdminContext } from "@/lib/distributor/warehouses";
 
-export default function DistributorDashboardPage() {
-  // 1. Secondary Sales KPI (from MOCK_SECONDARY_INVOICES)
-  const totalInvoicedNPR = MOCK_SECONDARY_INVOICES.reduce(
+export const dynamic = "force-dynamic";
+
+export default async function DistributorDashboardPage() {
+  const auth = await requireDistributorAdminContext();
+
+  if (!auth.ok) {
+    return (
+      <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 text-sm text-rose-800">
+        {auth.error}
+      </div>
+    );
+  }
+
+  const data = await getDistributorDashboardData(auth.organizationId);
+
+  // 1. Secondary Sales KPI
+  const totalInvoicedNPR = data.invoices.reduce(
     (sum, inv) => sum + inv.Total_Amount_NPR,
-    0
+    0,
   );
-  const totalInvoicedCases = MOCK_SECONDARY_INVOICES.reduce(
+  const totalInvoicedCases = data.invoices.reduce(
     (sum, inv) => sum + inv.Total_Cases,
-    0
+    0,
   );
 
-  // 2. Pending Sales Orders KPI (from MOCK_FIELD_RETAILER_ORDERS)
-  const pendingSalesOrders = MOCK_FIELD_RETAILER_ORDERS.filter(
-    (o) => o.status === "pending_billing"
+  // 2. Pending Sales Orders KPI
+  const pendingSalesOrders = data.salesOrders.filter(
+    (o) => o.status === "pending_billing",
   );
   const pendingSalesCases = pendingSalesOrders.reduce(
     (sum, o) => sum + o.volumeCases,
-    0
+    0,
   );
   const pendingSalesValue = pendingSalesOrders.reduce(
     (sum, o) =>
       sum + o.items.reduce((s, item) => s + item.cases * item.unitPriceNPR, 0),
-    0
+    0,
   );
 
-  // 3. Godown Stock KPI (from MOCK_DISTRIBUTOR_GODOWN_STOCK)
-  const totalStockValue = MOCK_DISTRIBUTOR_GODOWN_STOCK.reduce(
+  // 3. Godown Stock KPI
+  const totalStockValue = data.stock.reduce(
     (sum, item) => sum + item.cases * (item.ratePerCase ?? 0),
-    0
+    0,
   );
-  const totalStockCases = MOCK_DISTRIBUTOR_GODOWN_STOCK.reduce(
-    (sum, item) => sum + item.cases,
-    0
-  );
-  const actionRequiredSkus = MOCK_DISTRIBUTOR_GODOWN_STOCK.filter(
-    (s) => s.status === "low_stock" || s.status === "out_of_stock"
+  const totalStockCases = data.stock.reduce((sum, item) => sum + item.cases, 0);
+  const actionRequiredSkus = data.stock.filter(
+    (s) => s.status === "low_stock" || s.status === "out_of_stock",
   ).length;
 
-  // 4. Inbound Deliveries KPI (from MOCK_DISTRIBUTOR_RECEIPTS)
-  const inTransitReceipts = MOCK_DISTRIBUTOR_RECEIPTS.filter(
-    (r) => r.Status === "in_transit"
+  // 4. Inbound Deliveries KPI
+  const inTransitReceipts = data.receipts.filter(
+    (r) => r.Status === "in_transit",
   );
   const inTransitCases = inTransitReceipts.reduce(
     (sum, r) => sum + r.Total_Cases,
-    0
+    0,
   );
-  const exceptionReceipts = MOCK_DISTRIBUTOR_RECEIPTS.filter(
-    (r) => r.Status === "exception"
+  const exceptionReceipts = data.receipts.filter(
+    (r) => r.Status === "exception",
   ).length;
-
-  // Top Retailers sorted by Total_Orders
-  const topRetailers = [...MOCK_RETAILERS]
-    .sort((a, b) => (b.Total_Orders ?? 0) - (a.Total_Orders ?? 0))
-    .slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -92,7 +90,8 @@ export default function DistributorDashboardPage() {
             Distributor Dashboard
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Kathmandu Suppliers Pvt. Ltd. (DIS-KTM-01) &bull; Teku Main Godown &amp; Balaju Overflow Godown
+            {data.organizationName} ({data.organizationCode}) &bull;{" "}
+            {data.warehouseNames}
           </p>
         </div>
 
@@ -117,7 +116,7 @@ export default function DistributorDashboardPage() {
               Sales Orders
             </Button>
           </Link>
-          <Link href="/distributor/sales">
+          <Link href="/distributor/sales/new">
             <Button
               size="sm"
               variant="outline"
@@ -138,12 +137,14 @@ export default function DistributorDashboardPage() {
             <Receipt className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-slate-500">Secondary Sales</div>
+            <div className="text-xs font-medium text-slate-500">
+              Secondary Sales
+            </div>
             <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
               {formatNPR(totalInvoicedNPR)}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-              {MOCK_SECONDARY_INVOICES.length} Invoices &bull; {totalInvoicedCases} Cases
+              {data.invoices.length} Invoices &bull; {totalInvoicedCases} Cases
             </div>
           </div>
         </div>
@@ -154,12 +155,15 @@ export default function DistributorDashboardPage() {
             <ClipboardList className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-slate-500">Pending Sales Orders</div>
+            <div className="text-xs font-medium text-slate-500">
+              Pending Sales Orders
+            </div>
             <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
               {pendingSalesOrders.length} Orders
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-              {pendingSalesCases} Cases &bull; Est. {formatNPR(pendingSalesValue)}
+              {pendingSalesCases} Cases &bull; Est.{" "}
+              {formatNPR(pendingSalesValue)}
             </div>
           </div>
         </div>
@@ -170,12 +174,15 @@ export default function DistributorDashboardPage() {
             <Boxes className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-slate-500">Inventory Value</div>
+            <div className="text-xs font-medium text-slate-500">
+              Inventory Value
+            </div>
             <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
               {formatNPR(totalStockValue)}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-              {totalStockCases} Cases &bull; {actionRequiredSkus} SKUs need reorder
+              {totalStockCases} Cases &bull; {actionRequiredSkus} SKUs need
+              reorder
             </div>
           </div>
         </div>
@@ -186,12 +193,15 @@ export default function DistributorDashboardPage() {
             <Truck className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-slate-500">Inbound Deliveries</div>
+            <div className="text-xs font-medium text-slate-500">
+              Inbound Deliveries
+            </div>
             <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
               {inTransitReceipts.length} In-Transit
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-              {inTransitCases} Cases arriving &bull; {exceptionReceipts} GRN exceptions
+              {inTransitCases} Cases arriving &bull; {exceptionReceipts} GRN
+              exceptions
             </div>
           </div>
         </div>
@@ -200,10 +210,10 @@ export default function DistributorDashboardPage() {
       {/* Charts & Analytics Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7">
-          <SecondarySalesChart />
+          <SecondarySalesChart trendData={data.trendData} />
         </div>
         <div className="lg:col-span-5">
-          <GodownStockBreakdown stock={MOCK_DISTRIBUTOR_GODOWN_STOCK} />
+          <GodownStockBreakdown stock={data.stock} />
         </div>
       </div>
 
@@ -211,13 +221,13 @@ export default function DistributorDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <OperationsQueueCard
-            salesOrders={MOCK_FIELD_RETAILER_ORDERS}
-            receipts={MOCK_DISTRIBUTOR_RECEIPTS}
-            purchaseOrders={MOCK_DISTRIBUTOR_PRIMARY_ORDERS}
+            salesOrders={data.salesOrders}
+            receipts={data.receipts}
+            purchaseOrders={data.purchaseOrders}
           />
         </div>
         <div className="lg:col-span-1">
-          <InventoryAlertsCard stock={MOCK_DISTRIBUTOR_GODOWN_STOCK} />
+          <InventoryAlertsCard stock={data.stock} />
         </div>
       </div>
 
@@ -258,26 +268,44 @@ export default function DistributorDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
-                {MOCK_SECONDARY_INVOICES.slice(0, 5).map((inv) => (
-                  <tr key={inv.Invoice_ID} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                      <div>{inv.Invoice_No}</div>
-                      <div className="text-[11px] font-normal text-slate-400">
-                        {inv.Invoice_Date}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-slate-800">{inv.Retailer_Name}</div>
-                      <div className="text-[11px] text-slate-400">{inv.Beat}</div>
-                    </td>
-                    <td className="py-3 px-4 text-right tabular-nums text-slate-700">
-                      {inv.Total_Cases}
-                    </td>
-                    <td className="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                      {formatNPR(inv.Total_Amount_NPR)}
+                {data.invoices.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-8 text-center text-slate-400"
+                    >
+                      No invoices recorded yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  data.invoices.slice(0, 5).map((inv) => (
+                    <tr
+                      key={inv.Invoice_ID}
+                      className="hover:bg-slate-50/70"
+                    >
+                      <td className="py-3 px-4 font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                        <div>{inv.Invoice_No}</div>
+                        <div className="text-[11px] font-normal text-slate-400">
+                          {inv.Invoice_Date}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-slate-800">
+                          {inv.Retailer_Name}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          {inv.Beat}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums text-slate-700">
+                        {inv.Total_Cases}
+                      </td>
+                      <td className="py-3 px-4 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                        {formatNPR(inv.Total_Amount_NPR)}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -295,7 +323,7 @@ export default function DistributorDashboardPage() {
                   Top Active Retailers
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Highest order frequency across Kathmandu beats
+                  Highest order frequency across assigned beats
                 </p>
               </div>
             </div>
@@ -308,44 +336,51 @@ export default function DistributorDashboardPage() {
           </div>
 
           <div className="divide-y divide-slate-100">
-            {topRetailers.map((ret) => (
-              <div
-                key={ret.Retailer_ID}
-                className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900 truncate">
-                      {ret.Name}
-                    </span>
-                    <span className="text-[11px] text-slate-400 tabular-nums">
-                      {ret.Code}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                    {ret.Beat} &bull; {ret.Proprietor}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
-                    <div className="text-xs font-semibold text-slate-900 tabular-nums">
-                      {ret.Total_Orders} Orders
+            {data.topRetailers.length === 0 ? (
+              <div className="px-5 py-8 text-center text-xs text-slate-400">
+                No retailers onboarded yet.
+              </div>
+            ) : (
+              data.topRetailers.map((ret) => (
+                <div
+                  key={ret.Retailer_ID}
+                  className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-900 truncate">
+                        {ret.Name}
+                      </span>
+                      <span className="text-[11px] text-slate-400 tabular-nums">
+                        {ret.Code}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      {ret.Beat}
+                      {ret.Proprietor ? ` • ${ret.Proprietor}` : ""}
                     </div>
                   </div>
-                  <Badge
-                    variant="outline"
-                    className={
-                      ret.Status === "active"
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-medium"
-                        : "bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-medium"
-                    }
-                  >
-                    {ret.Status === "active" ? "Active" : "Inactive"}
-                  </Badge>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="text-right">
+                      <div className="text-xs font-semibold text-slate-900 tabular-nums">
+                        {ret.Total_Orders ?? 0} Orders
+                      </div>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={
+                        ret.Status === "active"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-medium"
+                          : "bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-medium"
+                      }
+                    >
+                      {ret.Status === "active" ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>

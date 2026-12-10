@@ -490,6 +490,51 @@ export interface DistributorReceipt {
   Items: DistributorReceiptLine[];
 }
 
+export interface DistributorPrimaryOrderView {
+  orderId: string;
+  orderNumber: string;
+  orderDate: string;
+  requiredDeliveryDate?: string;
+  destinationWarehouse?: string;
+  remarks?: string;
+  skuCount: number;
+  totalCases: number;
+  orderValueNPR: number;
+  status: "submitted" | "approved" | "dispatched" | "completed" | "rejected";
+  linkedTransferId?: string | null;
+  items: {
+    variantId: string;
+    variantName: string;
+    skuCode: string;
+    cases: number;
+    unitPriceNPR: number;
+  }[];
+}
+
+export interface DistributorGodownStockItem {
+  variantId: string;
+  skuCode: string;
+  variantName: string;
+  brand: string;
+  category: string;
+  caseUnitName: string;
+  caseFactor: number;
+  baseUnit: string;
+  cases: number;
+  quantityBase: number;
+  batchCode: string;
+  batchCount?: number;
+  mfgDate: string;
+  expiryDate: string;
+  reorderLevelCases: number;
+  status: "healthy" | "low_stock" | "out_of_stock";
+  warehouseId?: string;
+  warehouseName?: string;
+  warehouseCode?: string;
+  ratePerCase?: number;
+  lastUpdated?: string;
+}
+
 // Distributor Secondary Sale / Retailer Invoice
 export interface SecondaryInvoiceLine {
   Variant_ID: string;

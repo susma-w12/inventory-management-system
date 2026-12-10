@@ -22,14 +22,16 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { MOCK_RETAILERS, MOCK_DISTRIBUTOR_GODOWN_STOCK } from "@/lib/mockData";
-import { SecondaryInvoice, SecondaryInvoiceLine } from "@/types";
+import type { InvoiceGodownSkuOption } from "@/lib/distributor/sales";
+import { createDistributorInvoiceAction } from "@/app/distributor/sales/actions";
+import type { Retailer, SecondaryInvoice } from "@/types";
 
 interface CreateSecondarySaleModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmitSale: (newInvoice: SecondaryInvoice) => void;
-  nextInvoiceSequence?: number;
+  retailers: Retailer[];
+  stockOptions: InvoiceGodownSkuOption[];
 }
 
 interface SaleFormLine {
@@ -37,38 +39,34 @@ interface SaleFormLine {
   cases: number;
 }
 
-const UNIT_PRICES_NPR: Record<string, number> = {
-  "var-001": 720,
-  "var-005": 1080,
-  "var-003": 5400,
-  "var-006": 2800,
-  "var-009": 8400,
-};
-
 export function CreateSecondarySaleModal({
   isOpen,
   onClose,
   onSubmitSale,
-  nextInvoiceSequence = 345,
+  retailers,
+  stockOptions,
 }: CreateSecondarySaleModalProps) {
   const activeRetailers = useMemo(
-    () => MOCK_RETAILERS.filter((r) => r.Status !== "inactive"),
-    []
+    () => retailers.filter((r) => r.Status !== "inactive"),
+    [retailers],
   );
 
   const availableStock = useMemo(
-    () => MOCK_DISTRIBUTOR_GODOWN_STOCK.filter((s) => s.cases > 0),
-    []
+    () => stockOptions.filter((s) => s.totalCases > 0),
+    [stockOptions],
   );
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+
   const [selectedRetailerId, setSelectedRetailerId] = useState<string>(
-    activeRetailers[0]?.Retailer_ID || "ret-001"
+    activeRetailers[0]?.Retailer_ID || "",
   );
-  const [invoiceDate, setInvoiceDate] = useState<string>("2026-11-25");
+  const [invoiceDate, setInvoiceDate] = useState<string>(todayIso);
   const [lines, setLines] = useState<SaleFormLine[]>([
-    { variantId: availableStock[0]?.variantId || "var-001", cases: 2 },
+    { variantId: availableStock[0]?.variantId || "", cases: 1 },
   ]);
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Searchable Retailer Combobox state
   const [retailerComboOpen, setRetailerComboOpen] = useState(false);
@@ -77,25 +75,9 @@ export function CreateSecondarySaleModal({
   const comboSearchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!isOpen) {
-      setRetailerComboOpen(false);
-      setRetailerQuery("");
-      return;
-    }
-    setSelectedRetailerId(activeRetailers[0]?.Retailer_ID || "ret-001");
-    setInvoiceDate("2026-11-25");
-    setLines([
-      { variantId: availableStock[0]?.variantId || "var-001", cases: 2 },
-    ]);
-    setError("");
-  }, [isOpen, activeRetailers, availableStock]);
-
-  useEffect(() => {
     if (retailerComboOpen) {
       const t = setTimeout(() => comboSearchRef.current?.focus(), 25);
       return () => clearTimeout(t);
-    } else {
-      setRetailerQuery("");
     }
   }, [retailerComboOpen]);
 
@@ -132,7 +114,7 @@ export function CreateSecondarySaleModal({
         r.Name.toLowerCase().includes(q) ||
         r.Code.toLowerCase().includes(q) ||
         (r.Beat || "").toLowerCase().includes(q) ||
-        (r.Proprietor || "").toLowerCase().includes(q)
+        (r.Proprietor || "").toLowerCase().includes(q),
     );
   }, [activeRetailers, retailerQuery]);
 
@@ -144,10 +126,10 @@ export function CreateSecondarySaleModal({
     setError("");
     const nextItem =
       availableStock.find(
-        (s) => !lines.some((l) => l.variantId === s.variantId)
+        (s) => !lines.some((l) => l.variantId === s.variantId),
       ) || availableStock[0];
     if (!nextItem) {
-      setError("No available SKUs remaining in Teku Godown.");
+      setError("No available SKUs remaining in godown.");
       return;
     }
     setLines((prev) => [...prev, { variantId: nextItem.variantId, cases: 1 }]);
@@ -161,7 +143,7 @@ export function CreateSecondarySaleModal({
   const handleSkuChange = (index: number, variantId: string) => {
     setError("");
     setLines((prev) =>
-      prev.map((l, i) => (i === index ? { ...l, variantId, cases: 1 } : l))
+      prev.map((l, i) => (i === index ? { ...l, variantId, cases: 1 } : l)),
     );
   };
 
@@ -169,34 +151,31 @@ export function CreateSecondarySaleModal({
     setError("");
     const cases = parseInt(casesStr, 10) || 0;
     setLines((prev) =>
-      prev.map((l, i) => (i === index ? { ...l, cases } : l))
+      prev.map((l, i) => (i === index ? { ...l, cases } : l)),
     );
   };
 
-  const processedLines: SecondaryInvoiceLine[] = lines.map((l) => {
+  const processedLines = lines.map((l) => {
     const stock =
       availableStock.find((s) => s.variantId === l.variantId) ||
       availableStock[0];
-    const unitPrice = UNIT_PRICES_NPR[stock?.variantId] || 1000;
+    const unitPrice = stock?.defaultRateNpr || 0;
     return {
-      Variant_ID: stock?.variantId || "var-001",
-      Variant_Name: stock?.variantName || "Item",
-      SKU_Code: stock?.skuCode || "SKU",
-      Batch_Code: stock?.batchCode || "BAT-01",
-      Cases: l.cases,
-      Base_Qty: l.cases * (stock?.caseFactor || 24),
-      Unit_Price_NPR: unitPrice,
-      Line_Total_NPR: unitPrice * l.cases,
+      variantId: stock?.variantId || "",
+      variantName: stock?.variantName || "Item",
+      cases: l.cases,
+      unitPriceNPR: unitPrice,
+      lineTotalNPR: unitPrice * l.cases,
     };
   });
 
-  const totalCases = processedLines.reduce((sum, l) => sum + l.Cases, 0);
+  const totalCases = processedLines.reduce((sum, l) => sum + l.cases, 0);
   const totalAmountNPR = processedLines.reduce(
-    (sum, l) => sum + l.Line_Total_NPR,
-    0
+    (sum, l) => sum + l.lineTotalNPR,
+    0,
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRetailer) {
       setError("Please select a retailer outlet.");
@@ -209,32 +188,39 @@ export function CreateSecondarySaleModal({
         setError("Please enter a valid case quantity (at least 1 Case).");
         return;
       }
-      if (line.cases > stock.cases) {
+      if (line.cases > stock.totalCases) {
         setError(
-          `Insufficient stock for ${stock.variantName}. Requested ${line.cases} Cases, but only ${stock.cases} Cases available in Teku Godown.`
+          `Insufficient stock for ${stock.variantName}. Requested ${line.cases} Cases, but only ${stock.totalCases} Cases available in godown.`,
         );
         return;
       }
     }
 
-    const invoiceNo = `INV-2026-${String(nextInvoiceSequence).padStart(5, "0")}`;
+    setIsSubmitting(true);
+    setError("");
 
-    const newInvoice: SecondaryInvoice = {
-      Invoice_ID: `sinv-${Date.now()}`,
-      Invoice_No: invoiceNo,
-      Invoice_Date: invoiceDate || "2026-11-25",
-      Retailer_ID: selectedRetailer.Retailer_ID,
-      Retailer_Name: selectedRetailer.Name,
-      Retailer_Code: selectedRetailer.Code,
-      Beat: selectedRetailer.Beat || selectedRetailer.Area,
-      Total_Cases: totalCases,
-      SKU_Count: processedLines.length,
-      Total_Amount_NPR: totalAmountNPR,
-      Status: "invoiced",
-      Lines: processedLines,
-    };
+    const result = await createDistributorInvoiceAction({
+      retailerId: selectedRetailer.Retailer_ID,
+      invoiceDate: invoiceDate || todayIso,
+      idempotencyKey: crypto.randomUUID(),
+      lines: lines.map((l) => {
+        const stock = availableStock.find((s) => s.variantId === l.variantId);
+        return {
+          variantId: l.variantId,
+          cases: l.cases,
+          unitPriceNpr: stock?.defaultRateNpr || 0,
+        };
+      }),
+    });
 
-    onSubmitSale(newInvoice);
+    setIsSubmitting(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    onSubmitSale(result.data);
     onClose();
   };
 
@@ -249,7 +235,7 @@ export function CreateSecondarySaleModal({
             <span>Create Retailer Invoice</span>
           </DialogTitle>
           <DialogDescription>
-            Generate an outlet delivery invoice and deduct stock from Teku Godown (WH-DWH-01).
+            Generate an outlet delivery invoice and deduct stock from your distributor godown.
           </DialogDescription>
         </DialogHeader>
 
@@ -311,10 +297,11 @@ export function CreateSecondarySaleModal({
                             onClick={() => {
                               setSelectedRetailerId(r.Retailer_ID);
                               setRetailerComboOpen(false);
+                              setRetailerQuery("");
                             }}
                             className={cn(
                               "w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors",
-                              isSelected && "bg-slate-50"
+                              isSelected && "bg-slate-50",
                             )}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -323,7 +310,7 @@ export function CreateSecondarySaleModal({
                                   "w-3.5 h-3.5 shrink-0",
                                   isSelected
                                     ? "text-slate-900 opacity-100"
-                                    : "opacity-0"
+                                    : "opacity-0",
                                 )}
                               />
                               <div className="min-w-0">
@@ -353,7 +340,9 @@ export function CreateSecondarySaleModal({
                 <div className="h-9 px-2.5 border border-slate-200 rounded-lg bg-slate-50 flex items-center gap-1.5 text-slate-600 truncate">
                   <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span className="truncate text-[11.5px] font-medium">
-                    {selectedRetailer?.Beat || selectedRetailer?.Area || "Kathmandu"}
+                    {selectedRetailer?.Beat ||
+                      selectedRetailer?.Area ||
+                      "General"}
                   </span>
                 </div>
               </div>
@@ -393,9 +382,9 @@ export function CreateSecondarySaleModal({
             <div className="space-y-2 max-h-52 overflow-y-auto pr-0.5">
               {lines.map((line, idx) => {
                 const currentStock = availableStock.find(
-                  (s) => s.variantId === line.variantId
+                  (s) => s.variantId === line.variantId,
                 );
-                const unitPrice = UNIT_PRICES_NPR[line.variantId] || 1000;
+                const unitPrice = currentStock?.defaultRateNpr || 0;
                 return (
                   <div
                     key={idx}
@@ -409,7 +398,7 @@ export function CreateSecondarySaleModal({
                       >
                         {availableStock.map((s) => (
                           <option key={s.variantId} value={s.variantId}>
-                            {s.variantName} ({s.cases} Cs available)
+                            {s.variantName} ({s.totalCases} Cs available)
                           </option>
                         ))}
                       </select>
@@ -419,7 +408,7 @@ export function CreateSecondarySaleModal({
                       <input
                         type="number"
                         min="1"
-                        max={currentStock?.cases || 1}
+                        max={currentStock?.totalCases || 1}
                         value={line.cases || ""}
                         onChange={(e) => handleCasesChange(idx, e.target.value)}
                         className="w-16 h-8 text-center text-xs font-semibold bg-white border border-slate-200 rounded-md tabular-nums focus:outline-none focus:ring-1 focus:ring-slate-900"
@@ -477,9 +466,10 @@ export function CreateSecondarySaleModal({
             <Button
               type="submit"
               size="sm"
+              disabled={isSubmitting}
               className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-9 px-4"
             >
-              Generate Invoice
+              {isSubmitting ? "Generating..." : "Generate Invoice"}
             </Button>
           </DialogFooter>
         </form>

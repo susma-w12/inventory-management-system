@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import {
   ResponsiveContainer,
   PieChart,
@@ -20,46 +20,50 @@ interface NodeDataPoint {
 
 interface NodeDistributionChartProps {
   totalValue?: number;
+  nodes?: NodeDataPoint[];
 }
 
-export function NodeDistributionChart({ totalValue }: NodeDistributionChartProps) {
-  const [mounted, setMounted] = useState(false);
+export function NodeDistributionChart({
+  totalValue,
+  nodes,
+}: NodeDistributionChartProps) {
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const [hoveredNode, setHoveredNode] = useState<NodeDataPoint | null>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   // Cohesive enterprise color scheme: Navy (#162B4C), Sky Blue (#22A2EA), Slate Indigo (#6366F1)
-  const data: NodeDataPoint[] = [
+  const data: NodeDataPoint[] = nodes ?? [
     {
       id: "central",
       name: "Central Warehouse",
       shortName: "Central Godown",
-      value: 1347500,
-      cases: "3,600 Cases",
+      value: 0,
+      cases: "0 Cases",
       color: "#162B4C", // Navy
     },
     {
       id: "depots",
       name: "Regional Depots",
       shortName: "Regional Depots",
-      value: 686000,
-      cases: "1,800 Cases",
+      value: 0,
+      cases: "0 Cases",
       color: "#22A2EA", // Sky Blue
     },
     {
       id: "distributors",
       name: "Distributor Warehouses",
       shortName: "Distributors",
-      value: 416500,
-      cases: "1,200 Cases",
+      value: 0,
+      cases: "0 Cases",
       color: "#6366F1", // Slate Indigo
     },
   ];
 
   const totalSum = data.reduce((acc, d) => acc + d.value, 0);
-  const displayTotal = totalValue && totalValue > 1000000 ? totalValue : totalSum;
+  const displayTotal = totalValue !== undefined ? totalValue : totalSum;
 
   return (
     <div className="h-[310px] rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between">

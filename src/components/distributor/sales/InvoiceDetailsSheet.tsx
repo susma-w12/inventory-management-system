@@ -4,8 +4,8 @@ import React, { useMemo } from "react";
 import { Receipt, Printer, X } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/button";
-import { SecondaryInvoice } from "@/types";
-import { MOCK_RETAILERS, MOCK_DISTRIBUTOR_GODOWN_STOCK } from "@/lib/mockData";
+import type { Retailer, SecondaryInvoice } from "@/types";
+import type { InvoiceGodownSkuOption } from "@/lib/distributor/sales";
 import { A4TaxInvoice, A4InvoiceLineItem } from "./A4TaxInvoice";
 import { ScaledA4Preview } from "./ScaledA4Preview";
 
@@ -13,16 +13,20 @@ interface InvoiceDetailsSheetProps {
   invoice: SecondaryInvoice | null;
   isOpen: boolean;
   onClose: () => void;
+  retailers?: Retailer[];
+  stockOptions?: InvoiceGodownSkuOption[];
 }
 
 export function InvoiceDetailsSheet({
   invoice,
   isOpen,
   onClose,
+  retailers = [],
+  stockOptions = [],
 }: InvoiceDetailsSheetProps) {
   if (!invoice) return null;
 
-  const retailer = MOCK_RETAILERS.find(
+  const retailer = retailers.find(
     (r) =>
       r.Retailer_ID === invoice.Retailer_ID ||
       r.Code === invoice.Retailer_Code ||
@@ -30,7 +34,7 @@ export function InvoiceDetailsSheet({
   );
 
   const a4Items: A4InvoiceLineItem[] = invoice.Lines.map((l) => {
-    const stockItem = MOCK_DISTRIBUTOR_GODOWN_STOCK.find(
+    const stockItem = stockOptions.find(
       (s) => s.variantId === l.Variant_ID
     );
     return {
@@ -39,7 +43,7 @@ export function InvoiceDetailsSheet({
       skuCode: l.SKU_Code,
       batchCode: l.Batch_Code,
       caseFactor: stockItem?.caseFactor || 24,
-      baseUnit: stockItem?.baseUnit || "Packet",
+      baseUnit: stockItem?.baseUnit || "pcs",
       cases: l.Cases,
       unitPriceNPR: l.Unit_Price_NPR,
       lineTotalNPR: l.Line_Total_NPR || l.Cases * l.Unit_Price_NPR,

@@ -73,7 +73,6 @@ function LoginForm() {
       }
 
       router.push(data.redirectTo || "/");
-      router.refresh();
     } catch {
       setErrorMessage("Network error while signing in. Please try again.");
     } finally {

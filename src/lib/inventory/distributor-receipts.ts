@@ -157,7 +157,7 @@ export async function creditInventoryBalance(
   });
 }
 
-async function ensureDistributorCatalogMapping(
+export async function ensureDistributorCatalogMapping(
   tx: Prisma.TransactionClient,
   params: {
     distributorId: string;

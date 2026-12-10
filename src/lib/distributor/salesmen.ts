@@ -15,6 +15,26 @@ const INVITATION_EXPIRY_MS = INVITATION_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
 
 export type UiActivityStatus = "Active" | "Idle" | "Inactive";
 
+export interface DistributorBeatOption {
+  id: string;
+  code: string;
+  name: string;
+  area: string | null;
+}
+
+export interface DistributorRetailerOption {
+  id: string;
+  code: string;
+  name: string;
+  proprietorName: string | null;
+  phone: string;
+  area: string;
+  beatId: string | null;
+  beatName: string | null;
+  assignedSalesmanId: string | null;
+  assignedSalesmanName: string | null;
+}
+
 export interface DistributorSalesmanItem {
   id: string;
   code: string;
@@ -25,6 +45,10 @@ export interface DistributorSalesmanItem {
   email: string;
   assignedBeat: string;
   assignedBeatId: string | null;
+  assignedBeats: DistributorBeatOption[];
+  assignedBeatIds: string[];
+  assignedRetailerIds: string[];
+  assignedRetailerCount: number;
   ordersToday: number;
   lastActive: string;
   activityStatus: UiActivityStatus;
@@ -54,20 +78,28 @@ export interface DistributorSalesmenDirectoryData {
   salesmen: DistributorSalesmanItem[];
   invitations: SalesmanInvitationItem[];
   beats: string[];
+  beatOptions: DistributorBeatOption[];
+  retailerOptions: DistributorRetailerOption[];
+}
+
+export interface SaveSalesmanRouteAssignmentsInput {
+  salesmanId: string;
+  beatIds: string[];
+  retailerIds: string[];
 }
 
 export interface CreateSalesmanInvitationInput {
   fullName: string;
   phone: string;
   email: string;
-  beatName: string;
+  beatName?: string;
   dateJoined?: string;
 }
 
 export interface UpdateSalesmanInput {
   fullName: string;
   phone: string;
-  beatName: string;
+  beatName?: string;
   dateJoined?: string;
   activityStatus: "Active" | "Inactive";
 }
@@ -263,7 +295,7 @@ export async function listDistributorSalesmenData(
   );
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const [users, invitations, beats, ordersThisMonth] = await Promise.all([
+  const [users, invitations, beats, retailers, ordersThisMonth] = await Promise.all([
     prisma.user.findMany({
       where: {
         organizationId,
@@ -288,9 +320,35 @@ export async function listDistributorSalesmenData(
             assignedBeat: {
               select: {
                 id: true,
+                code: true,
                 name: true,
+                area: true,
               },
             },
+          },
+        },
+        beatAssignments: {
+          where: {
+            beat: { status: "ACTIVE" },
+          },
+          select: {
+            beat: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                area: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+        assignedRetailers: {
+          where: {
+            status: "ACTIVE",
+          },
+          select: {
+            id: true,
           },
         },
       },
@@ -320,7 +378,41 @@ export async function listDistributorSalesmenData(
         organizationId,
         status: "ACTIVE",
       },
-      select: { name: true },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        area: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+    prisma.retailer.findMany({
+      where: {
+        organizationId,
+        status: "ACTIVE",
+      },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        proprietorName: true,
+        phone: true,
+        area: true,
+        beatId: true,
+        beat: {
+          select: {
+            name: true,
+          },
+        },
+        assignedSalesmanId: true,
+        assignedSalesman: {
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
       orderBy: { name: "asc" },
     }),
     prisma.retailerOrder.findMany({
@@ -368,6 +460,17 @@ export async function listDistributorSalesmenData(
       .join(" ")
       .trim();
 
+    const assignedBeatMap = new Map<string, DistributorBeatOption>();
+    for (const ba of u.beatAssignments) {
+      assignedBeatMap.set(ba.beat.id, ba.beat);
+    }
+    if (assignedBeatMap.size === 0 && profile?.assignedBeat) {
+      assignedBeatMap.set(profile.assignedBeat.id, profile.assignedBeat);
+    }
+    const assignedBeats = Array.from(assignedBeatMap.values());
+    const assignedBeatIds = assignedBeats.map((b) => b.id);
+    const assignedRetailerIds = u.assignedRetailers.map((r) => r.id);
+
     return {
       id: u.id,
       code: profile?.salesmanCode ?? u.employeeCode ?? "SM-000",
@@ -376,8 +479,15 @@ export async function listDistributorSalesmenData(
       lastName: u.lastName,
       phone: u.phone ?? "—",
       email: u.email,
-      assignedBeat: profile?.assignedBeat?.name ?? "Unassigned",
-      assignedBeatId: profile?.assignedBeatId ?? null,
+      assignedBeat:
+        assignedBeats.length > 0
+          ? assignedBeats.map((b) => b.name).join(", ")
+          : "Unassigned",
+      assignedBeatId: assignedBeatIds[0] ?? profile?.assignedBeatId ?? null,
+      assignedBeats,
+      assignedBeatIds,
+      assignedRetailerIds,
+      assignedRetailerCount: assignedRetailerIds.length,
       ordersToday: metrics.ordersToday,
       lastActive: formatLastActive(u.lastActiveAt, u.status),
       activityStatus: mapDbActivityStatus(profile?.activityStatus, u.status),
@@ -416,10 +526,33 @@ export async function listDistributorSalesmenData(
     };
   });
 
+  const retailerOptions: DistributorRetailerOption[] = retailers.map((r) => {
+    const assignedName = r.assignedSalesman
+      ? [r.assignedSalesman.firstName, r.assignedSalesman.lastName]
+          .filter((p) => p && p !== "-")
+          .join(" ")
+          .trim() || r.assignedSalesman.email
+      : null;
+    return {
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      proprietorName: r.proprietorName,
+      phone: r.phone,
+      area: r.area,
+      beatId: r.beatId,
+      beatName: r.beat?.name ?? null,
+      assignedSalesmanId: r.assignedSalesmanId,
+      assignedSalesmanName: assignedName,
+    };
+  });
+
   return {
     salesmen,
     invitations: mappedInvitations,
     beats: beats.map((b) => b.name),
+    beatOptions: beats,
+    retailerOptions,
   };
 }
 
@@ -441,7 +574,7 @@ export async function createSalesmanInvitation(params: {
   const trimmedName = input.fullName.trim();
   const trimmedPhone = input.phone.trim();
   const normalizedEmail = input.email.trim().toLowerCase();
-  const trimmedBeat = input.beatName.trim();
+  const trimmedBeat = input.beatName?.trim() ?? "";
   const dateJoined =
     input.dateJoined?.trim() || new Date().toISOString().split("T")[0];
 
@@ -744,7 +877,8 @@ export async function updateDistributorSalesman(params: {
 
   const trimmedName = input.fullName.trim();
   const trimmedPhone = input.phone.trim();
-  const trimmedBeat = input.beatName.trim();
+  const trimmedBeat = input.beatName?.trim() ?? "";
+  const hasBeatUpdate = input.beatName !== undefined && trimmedBeat !== "";
 
   if (!trimmedName) {
     return { ok: false, error: "Full Name is required." };
@@ -780,10 +914,9 @@ export async function updateDistributorSalesman(params: {
     return { ok: false, error: "Salesman not found in your organization." };
   }
 
-  const beat = await resolveOrCreateBeatForDistributor(
-    organizationId,
-    trimmedBeat
-  );
+  const beat = hasBeatUpdate
+    ? await resolveOrCreateBeatForDistributor(organizationId, trimmedBeat)
+    : null;
   const { firstName, lastName } = splitFullName(trimmedName);
 
   const nextUserStatus: UserStatus =
@@ -812,7 +945,7 @@ export async function updateDistributorSalesman(params: {
       await tx.salesmanProfile.update({
         where: { id: existing.salesmanProfile.id },
         data: {
-          assignedBeatId: beat?.id ?? null,
+          ...(hasBeatUpdate ? { assignedBeatId: beat?.id ?? null } : {}),
           dateJoined,
           activityStatus: nextActivityStatus,
         },
@@ -830,6 +963,20 @@ export async function updateDistributorSalesman(params: {
         },
       });
     }
+
+    if (beat) {
+      await tx.salesmanBeatAssignment.createMany({
+        data: [
+          {
+            organizationId,
+            salesmanId: existing.id,
+            beatId: beat.id,
+            assignedById: actorUserId,
+          },
+        ],
+        skipDuplicates: true,
+      });
+    }
   });
 
   const statusChanged = existing.status !== nextUserStatus;
@@ -842,11 +989,210 @@ export async function updateDistributorSalesman(params: {
     entityId: existing.id,
     metadata: {
       fullName: trimmedName,
-      assignedBeatName: beat?.name ?? null,
+      ...(beat ? { assignedBeatName: beat.name } : {}),
       userStatus: nextUserStatus,
       activityStatus: nextActivityStatus,
     },
   });
 
   return { ok: true, data: { salesmanId: existing.id } };
+}
+
+export async function saveDistributorSalesmanAssignments(params: {
+  actorUserId: string;
+  organizationId: string;
+  input: SaveSalesmanRouteAssignmentsInput;
+}): Promise<
+  SalesmanServiceResult<{
+    salesmanId: string;
+    assignedBeatCount: number;
+    assignedRetailerCount: number;
+    reassignedCount: number;
+    unassignedCount: number;
+  }>
+> {
+  const { actorUserId, organizationId, input } = params;
+  const salesmanId = input.salesmanId?.trim();
+  if (!salesmanId) {
+    return { ok: false, error: "Please select a salesman." };
+  }
+
+  const uniqueBeatIds = Array.from(
+    new Set((input.beatIds ?? []).map((id) => id.trim()).filter(Boolean))
+  );
+  const uniqueRetailerIds = Array.from(
+    new Set((input.retailerIds ?? []).map((id) => id.trim()).filter(Boolean))
+  );
+
+  const salesman = await prisma.user.findFirst({
+    where: {
+      id: salesmanId,
+      organizationId,
+      role: "SALESMAN",
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      salesmanProfile: {
+        select: { id: true },
+      },
+    },
+  });
+
+  if (!salesman) {
+    return { ok: false, error: "Salesman not found in your organization." };
+  }
+
+  if (uniqueBeatIds.length > 0) {
+    const validBeats = await prisma.beat.findMany({
+      where: {
+        organizationId,
+        status: "ACTIVE",
+        id: { in: uniqueBeatIds },
+      },
+      select: { id: true },
+    });
+    if (validBeats.length !== uniqueBeatIds.length) {
+      return {
+        ok: false,
+        error:
+          "One or more selected beats do not belong to your organization or are inactive.",
+      };
+    }
+  }
+
+  if (uniqueRetailerIds.length > 0) {
+    const validRetailers = await prisma.retailer.findMany({
+      where: {
+        organizationId,
+        status: "ACTIVE",
+        id: { in: uniqueRetailerIds },
+      },
+      select: { id: true },
+    });
+    if (validRetailers.length !== uniqueRetailerIds.length) {
+      return {
+        ok: false,
+        error:
+          "One or more selected retailers do not belong to your organization or are inactive.",
+      };
+    }
+  }
+
+  const now = new Date();
+
+  const summary = await prisma.$transaction(async (tx) => {
+    // 1. Sync SalesmanBeatAssignment (prevent duplicates, support multiple beats)
+    await tx.salesmanBeatAssignment.deleteMany({
+      where: {
+        organizationId,
+        salesmanId,
+        ...(uniqueBeatIds.length > 0
+          ? { beatId: { notIn: uniqueBeatIds } }
+          : {}),
+      },
+    });
+
+    if (uniqueBeatIds.length > 0) {
+      await tx.salesmanBeatAssignment.createMany({
+        data: uniqueBeatIds.map((beatId) => ({
+          organizationId,
+          salesmanId,
+          beatId,
+          assignedById: actorUserId,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    if (salesman.salesmanProfile) {
+      await tx.salesmanProfile.update({
+        where: { id: salesman.salesmanProfile.id },
+        data: {
+          assignedBeatId: uniqueBeatIds[0] ?? null,
+        },
+      });
+    }
+
+    // 2. Sync Retailer.assignedSalesmanId (1 salesman per retailer, reassign without duplicates)
+    const currentlyAssigned = await tx.retailer.findMany({
+      where: {
+        organizationId,
+        assignedSalesmanId: salesmanId,
+      },
+      select: { id: true },
+    });
+
+    const selectedRetailerSet = new Set(uniqueRetailerIds);
+    const toUnassignIds = currentlyAssigned
+      .map((r) => r.id)
+      .filter((id) => !selectedRetailerSet.has(id));
+
+    const toReassignFromOther =
+      uniqueRetailerIds.length > 0
+        ? await tx.retailer.count({
+            where: {
+              organizationId,
+              id: { in: uniqueRetailerIds },
+              assignedSalesmanId: { not: null },
+              NOT: { assignedSalesmanId: salesmanId },
+            },
+          })
+        : 0;
+
+    if (toUnassignIds.length > 0) {
+      await tx.retailer.updateMany({
+        where: {
+          organizationId,
+          id: { in: toUnassignIds },
+          assignedSalesmanId: salesmanId,
+        },
+        data: {
+          assignedSalesmanId: null,
+          assignedAt: null,
+        },
+      });
+    }
+
+    if (uniqueRetailerIds.length > 0) {
+      await tx.retailer.updateMany({
+        where: {
+          organizationId,
+          id: { in: uniqueRetailerIds },
+        },
+        data: {
+          assignedSalesmanId: salesmanId,
+          assignedAt: now,
+        },
+      });
+    }
+
+    return {
+      salesmanId,
+      assignedBeatCount: uniqueBeatIds.length,
+      assignedRetailerCount: uniqueRetailerIds.length,
+      reassignedCount: toReassignFromOther,
+      unassignedCount: toUnassignIds.length,
+    };
+  });
+
+  await recordPlatformAuditLog({
+    actorUserId,
+    organizationId,
+    action: "SALESMAN_ROUTE_ASSIGNMENTS_UPDATED",
+    entityType: "User",
+    entityId: salesmanId,
+    metadata: {
+      beatIds: uniqueBeatIds,
+      retailerIds: uniqueRetailerIds,
+      assignedBeatCount: summary.assignedBeatCount,
+      assignedRetailerCount: summary.assignedRetailerCount,
+      reassignedCount: summary.reassignedCount,
+      unassignedCount: summary.unassignedCount,
+    },
+  });
+
+  return { ok: true, data: summary };
 }

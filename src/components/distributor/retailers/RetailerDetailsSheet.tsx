@@ -15,30 +15,34 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Retailer } from "@/types";
-import { MOCK_SECONDARY_INVOICES } from "@/lib/mockData";
+import type {
+  DistributorRetailerInvoiceSummary,
+  DistributorRetailerItem,
+} from "@/lib/distributor/retailers";
 
-interface RetailerDetailsSheetProps {
-  retailer: Retailer | null;
+interface RetailerDetailsSheetProps<T extends Retailer = DistributorRetailerItem> {
+  retailer: T | null;
   isOpen: boolean;
   onClose: () => void;
-  onEdit?: (retailer: Retailer) => void;
+  onEdit?: (retailer: T) => void;
 }
 
-export function RetailerDetailsSheet({
+export function RetailerDetailsSheet<T extends Retailer = DistributorRetailerItem>({
   retailer,
   isOpen,
   onClose,
   onEdit,
-}: RetailerDetailsSheetProps) {
+}: RetailerDetailsSheetProps<T>) {
   if (!retailer) return null;
 
   const isActive = retailer.Status !== "inactive";
+  const dbRetailer = retailer as Partial<DistributorRetailerItem>;
 
-  const recentOrders = MOCK_SECONDARY_INVOICES.filter(
-    (inv) =>
-      inv.Retailer_ID === retailer.Retailer_ID ||
-      inv.Retailer_Code === retailer.Code
-  );
+  const recentOrders: DistributorRetailerInvoiceSummary[] = Array.isArray(
+    dbRetailer.recentInvoices
+  )
+    ? dbRetailer.recentInvoices
+    : [];
 
   const totalOrderValue = recentOrders.reduce(
     (sum, inv) => sum + (inv.Total_Amount_NPR || 0),
@@ -130,6 +134,16 @@ export function RetailerDetailsSheet({
                 {retailer.Total_Orders ?? recentOrders.length} Orders
               </span>
             </div>
+            {dbRetailer.Assigned_Salesman_Name && (
+              <div className="col-span-2">
+                <span className="text-[11px] text-slate-400 block font-medium">
+                  Assigned Salesman
+                </span>
+                <span className="font-medium text-slate-900">
+                  {dbRetailer.Assigned_Salesman_Name}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -219,9 +233,19 @@ export function RetailerDetailsSheet({
                       </div>
                       <Badge
                         variant="outline"
-                        className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] mt-0.5"
+                        className={
+                          inv.Status === "CANCELLED"
+                            ? "bg-rose-50 text-rose-700 border-rose-200 text-[10px] mt-0.5"
+                            : inv.Status === "DRAFT"
+                            ? "bg-slate-50 text-slate-700 border-slate-200 text-[10px] mt-0.5"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] mt-0.5"
+                        }
                       >
-                        Invoiced
+                        {inv.Status === "CANCELLED"
+                          ? "Cancelled"
+                          : inv.Status === "DRAFT"
+                          ? "Draft"
+                          : "Invoiced"}
                       </Badge>
                     </div>
                   </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { SalesmanOrderStatus } from "@/lib/salesmanMockData";
+import type { SalesmanOrderStatus } from "@/lib/salesman/orders";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<SalesmanOrderStatus, string> = {

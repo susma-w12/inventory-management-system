@@ -11,16 +11,17 @@ import {
   Tooltip,
 } from "recharts";
 import { SecondaryInvoice } from "@/types";
-import { MOCK_VARIANTS, MOCK_PRODUCTS } from "@/lib/mockData";
 
 interface SalesAnalyticsStripProps {
   invoices: SecondaryInvoice[];
   periodLabel: string;
+  variantCategories?: Record<string, string>;
 }
 
 export function SalesAnalyticsStrip({
   invoices,
   periodLabel,
+  variantCategories,
 }: SalesAnalyticsStripProps) {
   const [mounted, setMounted] = useState(false);
   const [trendMetric, setTrendMetric] = useState<"revenue" | "cases">("revenue");
@@ -32,17 +33,16 @@ export function SalesAnalyticsStrip({
     setMounted(true);
   }, []);
 
-  // Variant -> Category lookup directly from catalog master
+  // Variant -> Category lookup
   const variantCategoryMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const v of MOCK_VARIANTS) {
-      const prod = MOCK_PRODUCTS.find((p) => p.Product_ID === v.Product_ID);
-      if (prod?.Category) {
-        map.set(v.Variant_ID, prod.Category);
+    if (variantCategories) {
+      for (const [k, v] of Object.entries(variantCategories)) {
+        map.set(k, v);
       }
     }
     return map;
-  }, []);
+  }, [variantCategories]);
 
   // Chronological daily trend points
   const trendData = useMemo(() => {

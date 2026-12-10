@@ -16,12 +16,11 @@ import {
   FileText,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import {
-  MOCK_VARIANTS,
-  MOCK_VARIANT_UNITS,
-  MOCK_LOCATIONS,
-} from "@/lib/mockData";
-import { OpeningStockInput } from "@/types";
+import type { OpeningStockInput } from "@/types";
+import type {
+  OpeningStockSkuOption,
+  WritableWarehouseOption,
+} from "@/lib/company-admin/inventory";
 
 export type ImportType = "catalog" | "inventory";
 
@@ -31,6 +30,8 @@ interface ImportWizardModalProps {
   type: ImportType;
   onSuccess: (count: number, filename: string) => void;
   onImportInventory?: (rows: OpeningStockInput[], filename: string) => void;
+  skus?: OpeningStockSkuOption[];
+  warehouses?: WritableWarehouseOption[];
 }
 
 interface ParsedCsvData {
@@ -138,6 +139,8 @@ export function ImportWizardModal({
   type,
   onSuccess,
   onImportInventory,
+  skus = [],
+  warehouses = [],
 }: ImportWizardModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -294,7 +297,7 @@ export function ImportWizardModal({
     URL.revokeObjectURL(url);
   };
 
-  // Validate parsed inventory rows against MOCK_VARIANTS & MOCK_LOCATIONS
+  // Validate parsed inventory rows against live catalog SKUs & writable warehouses
   const validatedInventoryRows: ValidatedInventoryRow[] = useMemo(() => {
     if (type !== "inventory" || !parsedCsv) return [];
 
@@ -324,28 +327,27 @@ export function ImportWizardModal({
           ? cells[expiryIdx].trim()
           : "2027-10-01";
 
-      const variant = MOCK_VARIANTS.find(
-        (v) => v.SKU_Code.toLowerCase() === skuCode.toLowerCase()
+      const matchedSku = skus.find(
+        (s) => s.skuCode.toLowerCase() === skuCode.toLowerCase(),
       );
-      const location = MOCK_LOCATIONS.find(
-        (l) =>
-          !l.Is_System &&
-          (l.Code.toLowerCase() === locationCode.toLowerCase() ||
-            l.Location_ID.toLowerCase() === locationCode.toLowerCase() ||
-            l.Name.toLowerCase() === locationCode.toLowerCase())
+      const matchedWarehouse = warehouses.find(
+        (w) =>
+          w.code.toLowerCase() === locationCode.toLowerCase() ||
+          w.id.toLowerCase() === locationCode.toLowerCase() ||
+          w.name.toLowerCase() === locationCode.toLowerCase(),
       );
-
-      const unit = variant
-        ? MOCK_VARIANT_UNITS.find((u) => u.Variant_ID === variant.Variant_ID)
-        : undefined;
-      const caseFactor = unit?.Factor_To_Base || 24;
+      const caseFactor = matchedSku?.caseFactor || 24;
 
       const errors: string[] = [];
       if (!skuCode) errors.push("Missing SKU");
-      else if (!variant) errors.push(`Unknown SKU "${skuCode}"`);
+      else if (skus.length > 0 && !matchedSku) {
+        errors.push(`Unknown SKU "${skuCode}"`);
+      }
 
       if (!locationCode) errors.push("Missing Warehouse");
-      else if (!location) errors.push(`Unknown Warehouse "${locationCode}"`);
+      else if (warehouses.length > 0 && !matchedWarehouse) {
+        errors.push(`Unknown Warehouse "${locationCode}"`);
+      }
 
       if (!rawQtyStr || Number.isNaN(rawQty) || rawQty <= 0) {
         errors.push("Qty must be > 0");
@@ -367,13 +369,15 @@ export function ImportWizardModal({
 
       return {
         rowNumber,
-        skuCode: variant?.SKU_Code || skuCode || "-",
-        variantId: variant?.Variant_ID,
-        variantName: variant?.Variant_Name,
+        skuCode: matchedSku?.skuCode || skuCode || "-",
+        variantId: matchedSku?.variantId || skuCode,
+        variantName: matchedSku
+          ? `${matchedSku.productName} ${matchedSku.variantName}`.trim()
+          : skuCode,
         caseFactor,
-        locationCode: location?.Code || locationCode || "-",
-        locationId: location?.Location_ID,
-        locationName: location?.Name,
+        locationCode: matchedWarehouse?.code || locationCode || "-",
+        locationId: matchedWarehouse?.id || locationCode,
+        locationName: matchedWarehouse?.name || locationCode,
         rawQty: Number.isNaN(rawQty) ? 0 : rawQty,
         cases,
         quantityBase,
@@ -383,7 +387,7 @@ export function ImportWizardModal({
         errorMessage: errors.join("; "),
       };
     });
-  }, [type, parsedCsv, mappings, quantityMode]);
+  }, [type, parsedCsv, mappings, quantityMode, skus, warehouses]);
 
   const validInventoryRows = useMemo(
     () => validatedInventoryRows.filter((r) => r.status === "valid"),

@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, ArrowUpRight, PackageX } from "lucide-react";
-import { DistributorGodownStockItem } from "@/lib/mockData";
+import type { DistributorGodownStockItem } from "@/types";
 
 interface InventoryAlertsCardProps {
   stock: DistributorGodownStockItem[];
@@ -14,8 +14,8 @@ export function InventoryAlertsCard({ stock }: InventoryAlertsCardProps) {
     (s) => s.status === "out_of_stock" || s.status === "low_stock"
   );
 
-  // Check near-expiry (< 90 days from 2026-11-29 reference date)
-  const refDate = new Date("2026-11-29T00:00:00Z");
+  // Check near-expiry (< 90 days)
+  const refDate = new Date();
   const nearExpiryItems = stock.filter((item) => {
     const exp = new Date(item.expiryDate);
     const diffDays = Math.ceil((exp.getTime() - refDate.getTime()) / (1000 * 60 * 60 * 24));

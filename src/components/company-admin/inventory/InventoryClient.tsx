@@ -604,6 +604,8 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
         type="inventory"
         onSuccess={handleImportSuccess}
         onImportInventory={handleImportInventory}
+        skus={initialData.skus}
+        warehouses={initialData.writableWarehouses}
       />
 
       <AddOpeningStockModal

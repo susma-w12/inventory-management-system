@@ -12,11 +12,11 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import {
+import type {
   FieldRetailerOrder,
   DistributorReceipt,
+  DistributorPrimaryOrderView,
 } from "@/types";
-import { DistributorPrimaryOrderView } from "@/lib/mockData";
 import { formatNPR } from "@/lib/utils";
 
 interface OperationsQueueCardProps {

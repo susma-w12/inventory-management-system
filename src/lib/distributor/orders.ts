@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { generateDocumentNumber } from "@/lib/inventory/distributor-receipts";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
 import type { DistributorEcosystemContext } from "@/lib/distributor/context";
-import type { DistributorPrimaryOrderView } from "@/lib/mockData";
+import type { DistributorPrimaryOrderView } from "@/types";
 
 export interface DistributorOrderCatalogSku {
   variantId: string;

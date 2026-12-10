@@ -19,7 +19,13 @@ import {
   LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useSalesman } from "./SalesmanContext";
+
+export interface MobileAppShellProfile {
+  name: string;
+  employeeCode: string;
+  territory: string;
+  distributorName: string;
+}
 
 const NAV_ITEMS = [
   { label: "Home", href: "/salesman", icon: Home },
@@ -28,10 +34,15 @@ const NAV_ITEMS = [
   { label: "Profile", href: "/salesman/profile", icon: User },
 ] as const;
 
-export function MobileAppShell({ children }: { children: React.ReactNode }) {
+export function MobileAppShell({
+  children,
+  profile,
+}: {
+  children: React.ReactNode;
+  profile: MobileAppShellProfile;
+}) {
   const pathname = usePathname() || "";
   const router = useRouter();
-  const { profile } = useSalesman();
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -298,7 +309,7 @@ export function MobileAppShell({ children }: { children: React.ReactNode }) {
             aria-label="Account menu"
             className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
           >
-            RM
+            {initials || "SM"}
           </button>
 
           {showMobileProfileMenu && (
@@ -314,9 +325,11 @@ export function MobileAppShell({ children }: { children: React.ReactNode }) {
               <div className="my-1 border-t border-[#E2E5EF]" />
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setShowMobileProfileMenu(false);
-                  router.push("/");
+                  await fetch("/api/auth/logout", { method: "POST" });
+                  router.push("/login");
+                  router.refresh();
                 }}
                 className="w-full text-left px-3.5 py-2 hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium transition-colors cursor-pointer"
               >

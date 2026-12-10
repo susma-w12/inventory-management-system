@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -12,35 +12,26 @@ import {
 } from "recharts";
 import { TrendingUp } from "lucide-react";
 import { formatNPR } from "@/lib/utils";
+import type { DistributorDailyTrendPoint } from "@/lib/distributor/dashboard";
 
-interface DailyTrendPoint {
-  date: string;
-  secondarySalesNPR: number;
-  replenishmentNPR: number;
-  casesSold: number;
-  casesOrdered: number;
+const DEFAULT_WEEKLY_TREND: DistributorDailyTrendPoint[] = [];
+
+interface SecondarySalesChartProps {
+  trendData?: DistributorDailyTrendPoint[];
 }
 
-const DISTRIBUTOR_WEEKLY_TREND: DailyTrendPoint[] = [
-  { date: "Nov 19", secondarySalesNPR: 42500, replenishmentNPR: 0, casesSold: 18, casesOrdered: 0 },
-  { date: "Nov 20", secondarySalesNPR: 58200, replenishmentNPR: 48000, casesSold: 24, casesOrdered: 30 },
-  { date: "Nov 21", secondarySalesNPR: 36800, replenishmentNPR: 0, casesSold: 15, casesOrdered: 0 },
-  { date: "Nov 22", secondarySalesNPR: 64500, replenishmentNPR: 42000, casesSold: 28, casesOrdered: 30 },
-  { date: "Nov 23", secondarySalesNPR: 51400, replenishmentNPR: 67500, casesSold: 21, casesOrdered: 45 },
-  { date: "Nov 24", secondarySalesNPR: 78900, replenishmentNPR: 0, casesSold: 33, casesOrdered: 0 },
-  { date: "Nov 25", secondarySalesNPR: 86400, replenishmentNPR: 0, casesSold: 36, casesOrdered: 0 },
-];
-
-export function SecondarySalesChart() {
+export function SecondarySalesChart({
+  trendData = DEFAULT_WEEKLY_TREND,
+}: SecondarySalesChartProps) {
   const [metric, setMetric] = useState<"value" | "cases">("value");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const totalSalesNPR = DISTRIBUTOR_WEEKLY_TREND.reduce((s, d) => s + d.secondarySalesNPR, 0);
-  const totalCasesSold = DISTRIBUTOR_WEEKLY_TREND.reduce((s, d) => s + d.casesSold, 0);
+  const totalSalesNPR = trendData.reduce((s, d) => s + d.secondarySalesNPR, 0);
+  const totalCasesSold = trendData.reduce((s, d) => s + d.casesSold, 0);
 
   const formatYAxis = (val: number) => {
     if (metric === "value") {
@@ -102,7 +93,7 @@ export function SecondarySalesChart() {
         {mounted ? (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
-              data={DISTRIBUTOR_WEEKLY_TREND}
+              data={trendData}
               margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
             >
               <defs>

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { DistributorEcosystemContext } from "@/lib/distributor/context";
-import type { DistributorGodownStockItem } from "@/lib/mockData";
+import type { DistributorGodownStockItem } from "@/types";
 
 export interface DistributorInventoryWarehouseOption {
   id: string;

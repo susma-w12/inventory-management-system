@@ -8,9 +8,11 @@ import {
   listDistributorSalesmenData,
   resendSalesmanInvitation,
   revokeSalesmanInvitation,
+  saveDistributorSalesmanAssignments,
   updateDistributorSalesman,
   type CreateSalesmanInvitationInput,
   type DistributorSalesmenDirectoryData,
+  type SaveSalesmanRouteAssignmentsInput,
   type UpdateSalesmanInput,
 } from "@/lib/distributor/salesmen";
 
@@ -170,4 +172,50 @@ export async function updateSalesmanAction(
   const directory = await listDistributorSalesmenData(ctx.organizationId);
 
   return { ok: true, data: { directory } };
+}
+
+export async function saveSalesmanRouteAssignmentsAction(
+  input: SaveSalesmanRouteAssignmentsInput
+): Promise<
+  | {
+      ok: true;
+      data: {
+        directory: DistributorSalesmenDirectoryData;
+        summary: {
+          salesmanId: string;
+          assignedBeatCount: number;
+          assignedRetailerCount: number;
+          reassignedCount: number;
+          unassignedCount: number;
+        };
+      };
+    }
+  | { ok: false; error: string }
+> {
+  const ctx = await requireDistributorAdminContext();
+  if (!ctx.ok) {
+    return { ok: false, error: ctx.error };
+  }
+
+  const result = await saveDistributorSalesmanAssignments({
+    actorUserId: ctx.user.id,
+    organizationId: ctx.organizationId,
+    input,
+  });
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  revalidatePath("/distributor/salesmen");
+  revalidatePath("/salesman/retailers");
+  const directory = await listDistributorSalesmenData(ctx.organizationId);
+
+  return {
+    ok: true,
+    data: {
+      directory,
+      summary: result.data,
+    },
+  };
 }

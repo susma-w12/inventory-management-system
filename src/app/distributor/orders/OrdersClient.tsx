@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/Sheet";
-import type { DistributorPrimaryOrderView } from "@/lib/mockData";
+import type { DistributorPrimaryOrderView } from "@/types";
 import type {
   DistributorOrdersPageData,
   DistributorPrimaryOrderRecord,

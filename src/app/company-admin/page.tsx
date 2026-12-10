@@ -1,20 +1,12 @@
-"use client";
-
 import React from "react";
 import Link from "next/link";
 import {
   Package,
   Truck,
   Inbox,
-  Clock,
   AlertTriangle,
   ArrowRight,
 } from "lucide-react";
-import {
-  MOCK_SALES_COMPARISON_DATA,
-  calculateInventoryLedger,
-} from "@/lib/mockData";
-import { formatNPR } from "@/lib/utils";
 import { StatCard } from "@/components/company-admin/dashboard/StatCard";
 import { SalesChart } from "@/components/company-admin/dashboard/SalesChart";
 import { NodeDistributionChart } from "@/components/company-admin/dashboard/NodeDistributionChart";
@@ -27,87 +19,37 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { getCompanyAdminDashboardData } from "@/lib/company-admin/dashboard";
+import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 
-export default function CompanyAdminDashboard() {
-  const ledger = calculateInventoryLedger();
+export const dynamic = "force-dynamic";
 
-  // Calculate live total stock value across all nodes
-  const totalStockValue = ledger.reduce((acc, row) => {
-    return acc + row.totalQty * 25; // Weighted average FMCG trade price
-  }, 0);
+function formatShortValuation(amountNpr: number): string {
+  if (amountNpr >= 1_000_000) {
+    return `Rs. ${(amountNpr / 1_000_000).toFixed(2)}M Valuation`;
+  }
+  if (amountNpr >= 1_000) {
+    return `Rs. ${(amountNpr / 1_000).toFixed(1)}K Valuation`;
+  }
+  return `Rs. ${amountNpr.toLocaleString()} Valuation`;
+}
 
-  // In-transit calculation
-  const totalInTransitValue = ledger.reduce((acc, row) => {
-    return acc + row.inTransitQty * 25;
-  }, 0);
+export default async function CompanyAdminDashboard() {
+  const auth = await requireCompanyAdminContext();
 
-  // Aging in-transit table data with real routes
-  const inTransitTableData = [
-    {
-      id: "TRF-003",
-      route: "Kathmandu Depot → Pokhara Godown",
-      date: "Nov 14, 2026",
-      days: 5,
-      status: "delayed",
-    },
-    {
-      id: "TRF-005",
-      route: "Central Warehouse → Butwal Depot",
-      date: "Nov 15, 2026",
-      days: 4,
-      status: "delayed",
-    },
-    {
-      id: "TRF-002",
-      route: "Kathmandu Depot → KTM Suppliers",
-      date: "Nov 18, 2026",
-      days: 1,
-      status: "normal",
-    },
-    {
-      id: "TRF-001",
-      route: "Central Warehouse → KTM Depot",
-      date: "Nov 17, 2026",
-      days: 2,
-      status: "normal",
-    },
-  ];
+  if (!auth.ok) {
+    return (
+      <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 text-sm text-rose-800">
+        {auth.error}
+      </div>
+    );
+  }
 
-  // Action required table data (Low Stock & Expiry)
-  const actionRequiredData = [
-    {
-      product: "Bru Instant Coffee 50g",
-      location: "Kathmandu Depot",
-      type: "expiry",
-      qty: "10 Cases (400 pcs)",
-      badgeText: "Expiry Risk",
-    },
-    {
-      product: "Wai Wai Chicken 75g",
-      location: "Kathmandu Depot",
-      type: "low_stock",
-      qty: "3 Cases (90 pcs)",
-      badgeText: "Low Stock",
-    },
-    {
-      product: "Bru Coffee Gold 100g",
-      location: "Birgunj Central Godown",
-      type: "low_stock",
-      qty: "0.5 Cases (12 jars)",
-      badgeText: "Low Stock",
-    },
-    {
-      product: "Maggi Masala Noodles 70g",
-      location: "Birgunj Central Godown",
-      type: "expiry",
-      qty: "20 Cases (480 pcs)",
-      badgeText: "Expiry Risk",
-    },
-  ];
+  const data = await getCompanyAdminDashboardData(auth.organizationId);
 
   return (
     <div className="space-y-4">
-      {/* Page Header - 22px semibold, 12px description */}
+      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#162B4C] leading-tight">
@@ -119,53 +61,54 @@ export default function CompanyAdminDashboard() {
         </div>
       </div>
 
-      {/* ROW 1: 4 Operational KPI Cards (Grid: 4 cols, gap-6) */}
+      {/* ROW 1: 4 Operational KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Total Network Stock"
-          value="142,500 Units"
-          subtitle="Rs. 24.5M Valuation"
+          value={`${data.totalNetworkUnits.toLocaleString()} Units`}
+          subtitle={formatShortValuation(data.totalStockValueNpr)}
           subtitleColor="slate"
           icon={Package}
         />
         <StatCard
           title="Active Transfers"
-          value="14 In Transit"
-          subtitle="3 Delayed > 3 Days"
+          value={`${data.activeTransfersCount} In Transit`}
+          subtitle={`${data.delayedTransfersCount} Delayed > 3 Days`}
           subtitleColor="slate"
           icon={Truck}
         />
         <StatCard
           title="Pending Receipts"
-          value="8 Awaiting"
-          subtitle="2 Overdue | 1 Discrepancy"
+          value={`${data.pendingReceiptsCount} Awaiting`}
+          subtitle={`${data.discrepancyReceiptsCount} Discrepancy`}
           subtitleColor="slate"
           icon={Inbox}
         />
         <StatCard
           title="Inventory Alerts"
-          value="24 Total"
-          subtitle="18 Low Stock | 6 Expiring"
+          value={`${data.inventoryAlertsCount} Total`}
+          subtitle={`${data.lowStockAlertsCount} Low Stock | ${data.expiringAlertsCount} Expiring`}
           subtitleColor="slate"
           icon={AlertTriangle}
           iconColor="text-red-500"
         />
       </div>
 
-      {/* ROW 2: Primary vs Secondary Sales & Stock Distribution by Node (Side-by-Side) */}
+      {/* ROW 2: Primary vs Secondary Sales & Stock Distribution by Node */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        {/* Primary vs Secondary Chart (Takes most space: 7/12 cols) */}
         <div className="xl:col-span-7">
-          <SalesChart data={MOCK_SALES_COMPARISON_DATA} />
+          <SalesChart data={data.salesComparison} />
         </div>
 
-        {/* Stock Distribution Donut Chart (5/12 cols) */}
         <div className="xl:col-span-5">
-          <NodeDistributionChart totalValue={totalStockValue || 2450000} />
+          <NodeDistributionChart
+            totalValue={data.totalStockValueNpr}
+            nodes={data.nodeDistribution}
+          />
         </div>
       </div>
 
-      {/* ROW 3: Two Columns (Grid: 2 cols, 16px gap) */}
+      {/* ROW 3: Two Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Left Card: Aging In-Transit */}
         <div className="rounded-[10px] border border-[#E2E5EF] bg-[#FCFBFD] p-4">
@@ -206,31 +149,42 @@ export default function CompanyAdminDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {inTransitTableData.map((item) => (
-                  <TableRow
-                    key={item.id}
-                    className="border-b border-[#E2E5EF]/60 hover:bg-[#F0F1F9]/40 transition-colors"
-                  >
-                    <TableCell className="font-mono font-medium text-[11.5px] text-[#162B4C] py-2.5 px-3">
-                      {item.id}
-                    </TableCell>
-                    <TableCell className="text-[12px] text-[#162B4C] py-2.5 px-3">
-                      {item.route}
-                    </TableCell>
-                    <TableCell className="text-[11.5px] text-[#64748B] py-2.5 px-3 whitespace-nowrap">
-                      {item.date}
-                    </TableCell>
-                    <TableCell className="text-right py-2.5 px-3 whitespace-nowrap">
-                      {item.days > 3 ? (
-                        <Badge variant="delayed">
-                          Delayed ({item.days}d)
-                        </Badge>
-                      ) : (
-                        <Badge variant="normal">Normal</Badge>
-                      )}
+                {data.inTransitAging.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="py-8 text-center text-xs text-slate-400"
+                    >
+                      No transfers currently in transit.
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  data.inTransitAging.map((item) => (
+                    <TableRow
+                      key={item.id}
+                      className="border-b border-[#E2E5EF]/60 hover:bg-[#F0F1F9]/40 transition-colors"
+                    >
+                      <TableCell className="font-mono font-medium text-[11.5px] text-[#162B4C] py-2.5 px-3">
+                        {item.id}
+                      </TableCell>
+                      <TableCell className="text-[12px] text-[#162B4C] py-2.5 px-3">
+                        {item.route}
+                      </TableCell>
+                      <TableCell className="text-[11.5px] text-[#64748B] py-2.5 px-3 whitespace-nowrap">
+                        {item.date}
+                      </TableCell>
+                      <TableCell className="text-right py-2.5 px-3 whitespace-nowrap">
+                        {item.days > 3 ? (
+                          <Badge variant="delayed">
+                            Delayed ({item.days}d)
+                          </Badge>
+                        ) : (
+                          <Badge variant="normal">Normal</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </div>
@@ -275,29 +229,40 @@ export default function CompanyAdminDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {actionRequiredData.map((item, idx) => (
-                  <TableRow
-                    key={idx}
-                    className="border-b border-[#E2E5EF]/60 hover:bg-[#F0F1F9]/40 transition-colors"
-                  >
-                    <TableCell className="font-medium text-[12px] text-[#162B4C] py-2.5 px-3 max-w-[190px] truncate">
-                      {item.product}
-                    </TableCell>
-                    <TableCell className="text-[11.5px] text-[#64748B] py-2.5 px-3 whitespace-nowrap">
-                      {item.location}
-                    </TableCell>
-                    <TableCell className="py-2.5 px-3 whitespace-nowrap">
-                      {item.type === "expiry" ? (
-                        <Badge variant="delayed">{item.badgeText}</Badge>
-                      ) : (
-                        <Badge variant="outline">{item.badgeText}</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right font-medium text-[11.5px] text-[#162B4C] py-2.5 px-3 whitespace-nowrap">
-                      {item.qty}
+                {data.actionRequired.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="py-8 text-center text-xs text-slate-400"
+                    >
+                      No low-stock or expiry alerts at this time.
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  data.actionRequired.map((item, idx) => (
+                    <TableRow
+                      key={idx}
+                      className="border-b border-[#E2E5EF]/60 hover:bg-[#F0F1F9]/40 transition-colors"
+                    >
+                      <TableCell className="font-medium text-[12px] text-[#162B4C] py-2.5 px-3 max-w-[190px] truncate">
+                        {item.product}
+                      </TableCell>
+                      <TableCell className="text-[11.5px] text-[#64748B] py-2.5 px-3 whitespace-nowrap">
+                        {item.location}
+                      </TableCell>
+                      <TableCell className="py-2.5 px-3 whitespace-nowrap">
+                        {item.type === "expiry" ? (
+                          <Badge variant="delayed">{item.badgeText}</Badge>
+                        ) : (
+                          <Badge variant="outline">{item.badgeText}</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-[11.5px] text-[#162B4C] py-2.5 px-3 whitespace-nowrap">
+                        {item.qty}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </div>

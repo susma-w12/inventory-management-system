@@ -45,6 +45,17 @@ export async function getSalesmanPortalProfile(
             },
           },
         },
+        beatAssignments: {
+          where: {
+            beat: { status: "ACTIVE" },
+          },
+          select: {
+            beat: {
+              select: { name: true },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        },
       },
     }),
     authUser.organizationId
@@ -97,7 +108,10 @@ export async function getSalesmanPortalProfile(
       "SM-000",
     phone: dbUser?.phone ?? authUser.phone ?? "—",
     email: dbUser?.email ?? authUser.email,
-    assignedBeat: dbUser?.salesmanProfile?.assignedBeat?.name ?? "Unassigned",
+    assignedBeat:
+      dbUser?.beatAssignments && dbUser.beatAssignments.length > 0
+        ? dbUser.beatAssignments.map((b) => b.beat.name).join(", ")
+        : dbUser?.salesmanProfile?.assignedBeat?.name ?? "Unassigned",
     distributorName: org?.name ?? authUser.organization?.name ?? "Distributor",
     distributorCode: org?.code ?? authUser.organization?.code ?? "—",
     distributorLocation:

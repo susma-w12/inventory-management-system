@@ -253,6 +253,7 @@ model Organization {
 
   beats                     Beat[]
   salesmanProfiles          SalesmanProfile[]
+  salesmanBeatAssignments   SalesmanBeatAssignment[]
   retailers                 Retailer[]
   retailerOrders            RetailerOrder[]
   invoices                  Invoice[]
@@ -336,6 +337,9 @@ model User {
   organization         Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   warehouseScopes      UserWarehouseScope[]
   salesmanProfile      SalesmanProfile?
+  beatAssignments      SalesmanBeatAssignment[] @relation("SalesmanBeatAssignments")
+  beatAssignmentsGiven SalesmanBeatAssignment[] @relation("SalesmanBeatAssignedBy")
+  assignedRetailers    Retailer[]               @relation("RetailerAssignedSalesman")
 
   invitationsSent      UserInvitation[] @relation("InvitedByUser")
   invitationAccepted   UserInvitation?  @relation("CreatedFromInvitation")
@@ -1074,10 +1078,11 @@ model Beat {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  salesmen       SalesmanProfile[]
-  retailers      Retailer[]
-  retailerOrders RetailerOrder[]
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  salesmen            SalesmanProfile[]
+  salesmanAssignments SalesmanBeatAssignment[]
+  retailers           Retailer[]
+  retailerOrders      RetailerOrder[]
 
   @@unique([id, organizationId])
   @@unique([organizationId, code])
@@ -1104,31 +1109,53 @@ model SalesmanProfile {
   @@index([organizationId, activityStatus])
 }
 
-model Retailer {
+model SalesmanBeatAssignment {
   id             String       @id @default(uuid()) @db.Uuid
   organizationId String       @db.Uuid
-  beatId         String?      @db.Uuid
-  code           String
-  name           String
-  proprietorName String?
-  phone          String
-  area           String
-  address        String
-  landmark       String?
-  panVat         String?
-  status         RecordStatus @default(ACTIVE)
+  salesmanId     String       @db.Uuid
+  beatId         String       @db.Uuid
+  assignedById   String?      @db.Uuid
   createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  beat           Beat?        @relation(fields: [beatId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  orders         RetailerOrder[]
-  invoices       Invoice[]
+  salesman       User         @relation("SalesmanBeatAssignments", fields: [salesmanId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  beat           Beat         @relation(fields: [beatId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  assignedBy     User?        @relation("SalesmanBeatAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@unique([salesmanId, beatId])
+  @@index([organizationId, salesmanId])
+  @@index([organizationId, beatId])
+}
+
+model Retailer {
+  id                 String       @id @default(uuid()) @db.Uuid
+  organizationId     String       @db.Uuid
+  beatId             String?      @db.Uuid
+  assignedSalesmanId String?      @db.Uuid
+  assignedAt         DateTime?
+  code               String
+  name               String
+  proprietorName     String?
+  phone              String
+  area               String
+  address            String
+  landmark           String?
+  panVat             String?
+  status             RecordStatus @default(ACTIVE)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  beat               Beat?        @relation(fields: [beatId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignedSalesman   User?        @relation("RetailerAssignedSalesman", fields: [assignedSalesmanId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  orders             RetailerOrder[]
+  invoices           Invoice[]
 
   @@unique([id, organizationId])
   @@unique([organizationId, code])
   @@index([organizationId, status])
   @@index([organizationId, beatId])
+  @@index([organizationId, assignedSalesmanId])
 }
 
 // Salesman-submitted Retailer Order: does NOT reduce stock until confirmed on an Invoice

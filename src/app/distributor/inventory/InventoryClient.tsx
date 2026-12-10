@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DistributorGodownStockItem } from "@/lib/mockData";
+import type { DistributorGodownStockItem } from "@/types";
 import type { DistributorInventoryPageData } from "@/lib/distributor/inventory";
 
 interface WarehouseOption {

@@ -397,6 +397,19 @@ export async function acceptSalesmanInvitation(params: {
         select: { id: true, salesmanCode: true },
       });
 
+      if (resolvedBeatId) {
+        await tx.salesmanBeatAssignment.createMany({
+          data: [
+            {
+              organizationId: invitation.organizationId,
+              salesmanId: createdAuthUserId,
+              beatId: resolvedBeatId,
+            },
+          ],
+          skipDuplicates: true,
+        });
+      }
+
       await tx.userInvitation.update({
         where: { id: invitation.id },
         data: {

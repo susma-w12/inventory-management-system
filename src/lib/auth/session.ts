@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
@@ -164,7 +165,7 @@ export async function resolveAuthContextForSupabaseUser(
   };
 }
 
-export async function getAuthContext(): Promise<AuthContext> {
+export const getAuthContext = cache(async (): Promise<AuthContext> => {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user: supabaseUser },
@@ -176,7 +177,7 @@ export async function getAuthContext(): Promise<AuthContext> {
   }
 
   return resolveAuthContextForSupabaseUser(supabaseUser);
-}
+});
 
 export async function requireAuth(allowedRoles?: UserRole[]): Promise<AuthUserProfile> {
   const ctx = await getAuthContext();

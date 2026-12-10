@@ -15,7 +15,7 @@ import {
 import { Sheet } from "@/components/ui/Sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DistributorPrimaryOrderView } from "@/lib/mockData";
+import { DistributorPrimaryOrderView } from "@/types";
 
 interface OrderDetailsDrawerProps {
   order: DistributorPrimaryOrderView | null;

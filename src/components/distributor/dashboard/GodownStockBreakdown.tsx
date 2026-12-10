@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Warehouse, ArrowUpRight } from "lucide-react";
-import { DistributorGodownStockItem } from "@/lib/mockData";
+import type { DistributorGodownStockItem } from "@/types";
 import { formatNPR } from "@/lib/utils";
 
 interface GodownStockBreakdownProps {

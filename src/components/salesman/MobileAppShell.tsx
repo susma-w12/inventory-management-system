@@ -9,15 +9,13 @@ import {
   ClipboardList,
   User,
   Plus,
-  Building2,
-  Package2,
-  Search,
   Bell,
   ChevronDown,
   CheckCircle2,
   Clock,
   LogOut,
 } from "lucide-react";
+import { OrganizationLogoBadge } from "@/components/layout/OrganizationLogoBadge";
 import { cn } from "@/lib/utils";
 
 export interface MobileAppShellProfile {
@@ -25,6 +23,7 @@ export interface MobileAppShellProfile {
   employeeCode: string;
   territory: string;
   distributorName: string;
+  distributorLogoUrl?: string | null;
 }
 
 const NAV_ITEMS = [
@@ -43,7 +42,6 @@ export function MobileAppShell({
 }) {
   const pathname = usePathname() || "";
   const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showMobileProfileMenu, setShowMobileProfileMenu] = useState(false);
@@ -103,15 +101,12 @@ export function MobileAppShell({
           {/* Brand Header */}
           <div className="h-16 border-b border-white/[0.08] px-4 flex items-center">
             <Link href="/salesman" className="flex items-center gap-3 group min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#22A2EA] text-[#FCFBFD] flex items-center justify-center font-bold text-sm shadow-sm shrink-0 transition-transform group-hover:scale-105">
-                <Package2 className="w-4 h-4 text-white" />
-              </div>
               <div className="flex flex-col min-w-0">
-                <span className="font-bold text-[#FCFBFD] text-sm tracking-tight leading-tight truncate">
-                  {profile.distributorName.replace(" Pvt. Ltd.", "")}
+                <span className="font-[family-name:var(--font-brand)] text-[22px] leading-none tracking-wide text-[#EA580C] truncate">
+                  INSTOCK
                 </span>
-                <span className="text-[10px] font-medium text-[#64748B] tracking-normal">
-                  Field Sales Portal
+                <span className="text-[11px] font-medium text-[#94A3B8] mt-0.5 tracking-normal">
+                  Salesman Panel
                 </span>
               </div>
             </Link>
@@ -153,19 +148,16 @@ export function MobileAppShell({
       </aside>
 
       {/* Desktop Top Header Bar (>= 768px) */}
-      <header className="hidden md:flex sticky top-0 z-30 h-16 bg-[#FCFBFD] border-b border-[#E2E5EF] px-6 lg:px-8 items-center justify-between select-none">
-        {/* Search Bar */}
-        <div className="flex items-center gap-3 flex-1 max-w-xl">
-          <div className="relative w-full">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#64748B]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search retailers, orders, products..."
-              className="w-full h-9 pl-9 pr-4 text-xs bg-[#F0F1F9]/80 border border-[#E2E5EF] rounded-lg text-[#162B4C] placeholder-[#64748B] focus:outline-none focus:border-[#22A2EA] focus:bg-[#FCFBFD] focus:ring-2 focus:ring-[#22A2EA]/15 transition-all font-normal"
-            />
-          </div>
+      <header className="hidden md:flex sticky top-0 z-30 h-16 bg-[#FCFBFD] border-b border-[#E2E5EF] px-6 lg:px-8 items-center justify-between gap-4 select-none">
+        {/* Associated Distributor Name & Logo */}
+        <div className="flex items-center gap-3 min-w-0">
+          <OrganizationLogoBadge
+            name={profile.distributorName}
+            logoUrl={profile.distributorLogoUrl}
+          />
+          <span className="text-sm sm:text-base font-bold text-[#162B4C] tracking-tight truncate">
+            {profile.distributorName}
+          </span>
         </div>
 
         {/* Right: Notification Bell & Profile Dropdown */}
@@ -226,6 +218,15 @@ export function MobileAppShell({
               className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-[#F0F1F9] transition-colors group"
               aria-label="User profile menu"
             >
+              <div className="hidden sm:flex flex-col text-right min-w-0">
+                <span className="text-xs font-semibold text-[#162B4C] leading-tight truncate">
+                  {profile.name}
+                </span>
+                <span className="text-[10px] text-[#64748B] font-medium leading-none mt-0.5">
+                  Salesman
+                </span>
+              </div>
+
               <div className="relative shrink-0">
                 <div className="w-8 h-8 rounded-lg bg-[#162B4C] text-[#FCFBFD] flex items-center justify-center font-semibold text-xs shadow-2xs border border-[#E2E5EF]">
                   {initials}
@@ -234,15 +235,6 @@ export function MobileAppShell({
                   title="Online"
                   className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#45C70A] ring-2 ring-[#FCFBFD]"
                 />
-              </div>
-
-              <div className="hidden sm:flex flex-col text-left min-w-0">
-                <span className="text-xs font-semibold text-[#162B4C] leading-tight truncate">
-                  {profile.name}
-                </span>
-                <span className="text-[10px] text-[#64748B] font-medium leading-none mt-0.5">
-                  {profile.employeeCode}
-                </span>
               </div>
 
               <ChevronDown className="w-3.5 h-3.5 text-[#64748B] transition-transform duration-150 group-hover:text-[#162B4C]" />
@@ -289,12 +281,14 @@ export function MobileAppShell({
       {/* Mobile Sticky Top App Header (< 768px) */}
       <header className="md:hidden sticky top-0 z-30 bg-[#162B4C] text-white px-4 py-3 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-            <Building2 className="w-4 h-4 text-blue-200" />
-          </div>
+          <OrganizationLogoBadge
+            name={profile.distributorName}
+            logoUrl={profile.distributorLogoUrl}
+            variant="dark"
+          />
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-blue-200/80 font-medium leading-none">
-              Field Sales App
+            <p className="text-[11px] uppercase tracking-wider text-[#FB923C] font-semibold leading-none">
+              INSTOCK &bull; Salesman Panel
             </p>
             <p className="text-sm font-semibold text-white truncate mt-0.5">
               {profile.distributorName}

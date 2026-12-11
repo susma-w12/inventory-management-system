@@ -21,8 +21,8 @@ export default async function InviteSalesmanPage({
     <div className="min-h-screen bg-[#EEF2F7] flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-7 space-y-5">
         <div className="text-center space-y-1">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            NEXORA
+          <h1 className="font-[family-name:var(--font-brand)] text-2xl tracking-wide text-[#EA580C]">
+            INSTOCK
           </h1>
           <p className="text-xs text-slate-500">
             Field Salesman Account Onboarding

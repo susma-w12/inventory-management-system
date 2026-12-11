@@ -1,3 +1,4 @@
+import { getCompanyOperationalSettings } from "@/lib/company-admin/settings";
 import { prisma } from "@/lib/prisma";
 import type {
   DistributorPerformance,
@@ -72,12 +73,14 @@ export async function getCompanyAdminDashboardData(
   sixMonthsAgo.setUTCHours(0, 0, 0, 0);
 
   const [
+    opSettings,
     connections,
     companyBalances,
     activeTransfers,
     dispatches,
     companyPos,
   ] = await Promise.all([
+    getCompanyOperationalSettings(organizationId),
     prisma.companyDistributorConnection.findMany({
       where: { companyId: organizationId, status: "ACTIVE" },
       select: { distributorId: true },
@@ -204,7 +207,7 @@ export async function getCompanyAdminDashboardData(
         )
       : null;
 
-    if (daysToExp !== null && daysToExp <= 90 && avail > 0) {
+    if (daysToExp !== null && daysToExp <= opSettings.expiryWarningDays && avail > 0) {
       expiringAlertsCount += 1;
       if (actionRequired.length < 6) {
         actionRequired.push({
@@ -215,7 +218,7 @@ export async function getCompanyAdminDashboardData(
           badgeText: "Expiry Risk",
         });
       }
-    } else if (cases <= (bal.reorderLevelCases ?? 5)) {
+    } else if (cases <= (bal.reorderLevelCases ?? opSettings.lowStockThresholdCases)) {
       lowStockAlertsCount += 1;
       if (actionRequired.length < 6) {
         actionRequired.push({
@@ -288,7 +291,7 @@ export async function getCompanyAdminDashboardData(
         timeZone: "UTC",
       }),
       days,
-      status: days > 3 ? "delayed" : "normal",
+      status: days > opSettings.transferAgingDays ? "delayed" : "normal",
     };
   });
 
@@ -356,7 +359,9 @@ export async function getCompanyAdminDashboardData(
     totalNetworkUnits: Math.round(totalNetworkUnits),
     totalStockValueNpr,
     activeTransfersCount: activeTransfers.length,
-    delayedTransfersCount: inTransitAging.filter((r) => r.days > 3).length,
+    delayedTransfersCount: inTransitAging.filter(
+      (r) => r.days > opSettings.transferAgingDays,
+    ).length,
     pendingReceiptsCount,
     discrepancyReceiptsCount,
     inventoryAlertsCount: lowStockAlertsCount + expiringAlertsCount,
@@ -374,7 +379,8 @@ export async function getCompanyAdminReportsData(organizationId: string): Promis
   expiryRiskItems: ExpiryRiskItem[];
 }> {
   const now = new Date();
-  const [connections, companyBalances] = await Promise.all([
+  const [opSettings, connections, companyBalances] = await Promise.all([
+    getCompanyOperationalSettings(organizationId),
     prisma.companyDistributorConnection.findMany({
       where: { companyId: organizationId, status: "ACTIVE" },
       include: {
@@ -543,9 +549,9 @@ export async function getCompanyAdminReportsData(organizationId: string): Promis
         b.variant.tradePrice ?? b.variant.mrp ?? 0,
       );
       const riskLevel: ExpiryRiskItem["riskLevel"] =
-        daysRemaining <= 30
+        daysRemaining <= opSettings.expiryCriticalDays
           ? "critical"
-          : daysRemaining <= 90
+          : daysRemaining <= opSettings.expiryWarningDays
             ? "warning"
             : "safe";
 

@@ -16,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-  Package2,
   PackageCheck,
   Store,
   Users,
@@ -143,8 +142,8 @@ export function Sidebar({
   const isDistributor = pathname.startsWith("/distributor");
 
   const items = propItems || (isDistributor ? DISTRIBUTOR_NAV_ITEMS : COMPANY_NAV_ITEMS);
-  const portalTitle = propPortalTitle || (isDistributor ? "Kathmandu Suppliers" : "Himalayan FMCG");
-  const portalSubtitle = propPortalSubtitle || (isDistributor ? "Distributor Portal" : "Inventory System");
+  const portalTitle = propPortalTitle || "INSTOCK";
+  const portalSubtitle = propPortalSubtitle || (isDistributor ? "Distributor Panel" : "Company Panel");
   const portalHomeHref = propPortalHomeHref || (isDistributor ? "/distributor" : "/company-admin");
 
   const isRouteActive = (href: string) => {
@@ -191,24 +190,22 @@ export function Sidebar({
               href={portalHomeHref}
               className={cn(
                 "flex items-center gap-3 transition-all group min-w-0",
-                isCollapsed && "lg:justify-center"
+                isCollapsed && !isMobileOpen && "lg:justify-center lg:w-full"
               )}
             >
-              {/* Modern Enterprise Logo Emblem */}
-              <div className="w-8 h-8 rounded-lg bg-[#22A2EA] text-[#FCFBFD] flex items-center justify-center font-bold text-sm shadow-sm shrink-0 transition-transform group-hover:scale-105">
-                <Package2 className="w-4 h-4 text-white" />
-              </div>
-
-              {/* Application Title (hidden when desktop collapsed) */}
-              {(!isCollapsed || isMobileOpen) && (
+              {!isCollapsed || isMobileOpen ? (
                 <div className="flex flex-col min-w-0">
-                  <span className="font-bold text-[#FCFBFD] text-sm tracking-tight leading-tight truncate">
+                  <span className="font-[family-name:var(--font-brand)] text-[22px] leading-none tracking-wide text-[#EA580C] truncate">
                     {portalTitle}
                   </span>
-                  <span className="text-[10px] font-medium text-[#64748B] tracking-normal">
+                  <span className="text-[11px] font-medium text-[#94A3B8] mt-0.5 tracking-normal">
                     {portalSubtitle}
                   </span>
                 </div>
+              ) : (
+                <span className="font-[family-name:var(--font-brand)] text-[18px] leading-none tracking-wide text-[#EA580C]">
+                  IN
+                </span>
               )}
             </Link>
 
@@ -244,21 +241,13 @@ export function Sidebar({
             type="button"
             onClick={toggleSidebar}
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className={cn(
-              "w-full flex items-center rounded-lg text-[#94A3B8] hover:text-[#FCFBFD] hover:bg-white/[0.06] transition-colors text-xs font-medium",
-              isCollapsed && !isMobileOpen
-                ? "justify-center p-2.5"
-                : "justify-start gap-2.5 px-3 py-2"
-            )}
+            className="hidden lg:flex w-full items-center justify-center rounded-lg p-2.5 text-[#94A3B8] hover:text-[#FCFBFD] hover:bg-white/[0.06] transition-colors"
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {isCollapsed && !isMobileOpen ? (
               <ChevronRight className="w-4 h-4" />
             ) : (
-              <>
-                <ChevronLeft className="w-4 h-4 shrink-0" />
-                <span className="truncate">Collapse Sidebar</span>
-              </>
+              <ChevronLeft className="w-4 h-4" />
             )}
           </button>
         </div>

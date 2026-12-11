@@ -84,8 +84,8 @@ function LoginForm() {
     <div className="min-h-screen bg-[#F0F1F9] text-[#162B4C] flex items-center justify-center p-4">
       <div className="w-full max-w-[400px] bg-[#FCFBFD] border border-[#E2E5EF] rounded-xl shadow-sm p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold tracking-tight text-[#162B4C]">
-            NEXORA
+          <h1 className="font-[family-name:var(--font-brand)] text-3xl tracking-wide text-[#EA580C]">
+            INSTOCK
           </h1>
           <p className="text-sm text-[#64748B] mt-1">
             Sign in to your account

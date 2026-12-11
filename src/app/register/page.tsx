@@ -514,8 +514,8 @@ export default function RegisterCompanyPage() {
         <div className="mx-auto max-w-xl">
           <div className="overflow-hidden rounded-2xl border border-[#E2E5EF] bg-[#FCFBFD] shadow-sm">
             <div className="border-b border-[#E2E5EF] bg-white px-6 py-6 text-center sm:px-8">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#22A2EA]">
-                NEXORA
+              <p className="font-[family-name:var(--font-brand)] text-xl tracking-wide text-[#EA580C]">
+                INSTOCK
               </p>
               <div className="mx-auto mt-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF8E5] text-[#45C70A]">
                 <CheckCircle2 className="h-6 w-6" />
@@ -575,8 +575,8 @@ export default function RegisterCompanyPage() {
           <div className="border-b border-[#E2E5EF] bg-white px-6 py-6 sm:px-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#22A2EA]">
-                  NEXORA
+                <p className="font-[family-name:var(--font-brand)] text-xl tracking-wide text-[#EA580C]">
+                  INSTOCK
                 </p>
                 <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#162B4C]">
                   Company Registration

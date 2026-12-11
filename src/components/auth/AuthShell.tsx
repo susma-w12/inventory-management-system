@@ -25,8 +25,8 @@ export function AuthShell({
               <Package2 className="w-5 h-5 text-[#22A2EA]" />
             </div>
             <div>
-              <div className="text-sm font-bold text-[#162B4C] tracking-tight leading-none">
-                Himalayan FMCG
+              <div className="font-[family-name:var(--font-brand)] text-xl text-[#EA580C] tracking-wide leading-none">
+                INSTOCK
               </div>
               <div className="text-[11px] text-[#64748B] mt-0.5">
                 Multi-Node Inventory &amp; Distribution ERP
@@ -82,7 +82,7 @@ export function AuthShell({
       </main>
 
       <footer className="py-4 text-center text-[11px] text-[#64748B] border-t border-[#E2E5EF] bg-[#FCFBFD]">
-        Himalayan Consumer Goods Platform &bull; Asia/Kathmandu (+05:45) &bull; NPR
+        INSTOCK Inventory &amp; Distribution Platform &bull; Asia/Kathmandu (+05:45) &bull; NPR
       </footer>
     </div>
   );

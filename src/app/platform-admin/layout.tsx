@@ -7,8 +7,8 @@ import { PlatformAdminShell } from "@/components/platform-admin/PlatformAdminShe
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Platform Admin - NEXORA",
-  description: "NEXORA Platform Administration Portal",
+  title: "Platform Admin - INSTOCK",
+  description: "INSTOCK Platform Administration Portal",
 };
 
 export default async function PlatformAdminLayout({

@@ -67,22 +67,86 @@ export function pluralize(unit: string, count: number): string {
 }
 
 /**
- * Format currency in Nepalese Rupees (NPR)
+ * Format currency in Nepalese Rupees (NPR) or configured tenant currency/number format.
  */
-export function formatNPR(amount: number): string {
-  return new Intl.NumberFormat("en-NP", {
+export function formatNPR(
+  amount: number,
+  options?: {
+    currency?: string;
+    numberFormat?: "en-NP" | "en-US";
+    maximumFractionDigits?: number;
+  }
+): string {
+  const currency = options?.currency || "NPR";
+  const locale = options?.numberFormat || "en-NP";
+  const formatted = new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: "NPR",
-    maximumFractionDigits: 0,
-  }).format(amount).replace("NPR", "Rs.");
+    currency,
+    maximumFractionDigits: options?.maximumFractionDigits ?? 0,
+  }).format(amount);
+
+  return currency === "NPR" ? formatted.replace("NPR", "Rs.") : formatted;
+}
+
+/**
+ * Format quantity using tenant decimal precision.
+ */
+export function formatTenantQuantity(
+  quantity: number,
+  options?: {
+    precision?: number;
+    numberFormat?: "en-NP" | "en-US";
+  }
+): string {
+  const precision = Math.min(3, Math.max(0, options?.precision ?? 3));
+  const locale = options?.numberFormat || "en-NP";
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: precision,
+  }).format(quantity);
 }
 
 /**
  * Format ISO date string into readable Nepal business date
  */
-export function formatNepalDate(dateStr: string | Date): string {
+export function formatNepalDate(
+  dateStr: string | Date,
+  options?: {
+    timezone?: string;
+    dateFormat?: "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY" | "DD MMM YYYY";
+  }
+): string {
   const d = typeof dateStr === "string" ? new Date(dateStr) : dateStr;
+  const tz = options?.timezone || "Asia/Kathmandu";
+  const fmt = options?.dateFormat;
+
+  if (fmt === "YYYY-MM-DD") {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  }
+  if (fmt === "DD/MM/YYYY") {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  }
+  if (fmt === "MM/DD/YYYY") {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  }
+
   return d.toLocaleDateString("en-US", {
+    timeZone: tz,
     year: "numeric",
     month: "short",
     day: "numeric",

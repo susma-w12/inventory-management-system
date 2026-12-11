@@ -216,6 +216,13 @@ model Organization {
   address                   String?
   city                      String?
   territory                 String?
+  country                   String?            @default("Nepal")
+  registrationNumber        String?
+  website                   String?
+  logoStoragePath           String?
+  authorizedContactName     String?
+  authorizedContactPhone    String?
+  authorizedContactEmail    String?
   status                    OrganizationStatus @default(ACTIVE)
   createdAt                 DateTime           @default(now())
   updatedAt                 DateTime           @updatedAt
@@ -269,13 +276,22 @@ model OrganizationSettings {
   organizationId           String       @unique @db.Uuid
   currency                 String       @default("NPR")
   timezone                 String       @default("Asia/Kathmandu")
+  dateCalendar             String       @default("AD")
+  dateFormat               String       @default("YYYY-MM-DD")
+  numberFormat             String       @default("en-NP")
   panVat                   String?
   fiscalYearStartMonth     Int          @default(4)
+  defaultBaseUnit          String       @default("piece")
+  allowedUnitsJson         Json?
+  quantityDecimalPrecision Int          @default(3)
   lowStockThresholdCases   Int          @default(10)
   expiryWarningDays        Int          @default(90)
   expiryCriticalDays       Int          @default(30)
   allowNegativeStock       Boolean      @default(false)
+  transferAgingDays        Int          @default(3)
+  transferNumberPrefix     String       @default("TRF")
   autoApprovePrimaryOrders Boolean      @default(false)
+  purchaseOrderPrefix      String       @default("PO")
   createdAt                DateTime     @default(now())
   updatedAt                DateTime     @updatedAt
 

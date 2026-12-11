@@ -1,10 +1,17 @@
 import { CompanyReportsClient } from "@/components/company-admin/reports/CompanyReportsClient";
-import { getCompanyAdminReportsData } from "@/lib/company-admin/dashboard";
+import {
+  getCompanyReportsSnapshot,
+  parseReportRange,
+} from "@/lib/company-admin/reports";
 import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReportsPage() {
+interface ReportsPageProps {
+  searchParams: Promise<{ range?: string | string[] }>;
+}
+
+export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const auth = await requireCompanyAdminContext();
 
   if (!auth.ok) {
@@ -15,12 +22,9 @@ export default async function ReportsPage() {
     );
   }
 
-  const data = await getCompanyAdminReportsData(auth.organizationId);
+  const resolvedParams = await searchParams;
+  const range = parseReportRange(resolvedParams?.range);
+  const snapshot = await getCompanyReportsSnapshot(auth.organizationId, range);
 
-  return (
-    <CompanyReportsClient
-      performanceData={data.distributorPerformance}
-      expiryRiskData={data.expiryRiskItems}
-    />
-  );
+  return <CompanyReportsClient snapshot={snapshot} />;
 }

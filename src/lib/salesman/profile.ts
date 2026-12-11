@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { buildOrganizationLogoUrl } from "@/lib/organization-logo";
 import type { AuthUserProfile } from "@/lib/auth/session";
 
 export interface SalesmanPortalProfileData {
@@ -12,6 +13,7 @@ export interface SalesmanPortalProfileData {
   assignedBeat: string;
   distributorName: string;
   distributorCode: string;
+  distributorLogoUrl: string | null;
   distributorLocation: string;
   distributorPhone: string;
   joinedDate: string;
@@ -67,6 +69,7 @@ export async function getSalesmanPortalProfile(
             address: true,
             city: true,
             phone: true,
+            logoStoragePath: true,
           },
         })
       : Promise.resolve(null),
@@ -114,6 +117,10 @@ export async function getSalesmanPortalProfile(
         : dbUser?.salesmanProfile?.assignedBeat?.name ?? "Unassigned",
     distributorName: org?.name ?? authUser.organization?.name ?? "Distributor",
     distributorCode: org?.code ?? authUser.organization?.code ?? "—",
+    distributorLogoUrl:
+      buildOrganizationLogoUrl(org?.logoStoragePath) ??
+      authUser.organization?.logoUrl ??
+      null,
     distributorLocation:
       locationParts.length > 0 ? locationParts.join(", ") : "—",
     distributorPhone: org?.phone ?? "—",

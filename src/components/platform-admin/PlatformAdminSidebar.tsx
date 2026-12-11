@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/components/layout/SidebarContext";
@@ -144,23 +143,23 @@ export function PlatformAdminSidebar({
               href="/platform-admin"
               className={cn(
                 "flex items-center gap-3 transition-all group min-w-0",
-                isCollapsed && "lg:justify-center"
+                effectiveCollapsed && "lg:justify-center lg:w-full"
               )}
               onClick={closeMobile}
             >
-              <div className="w-8 h-8 rounded-lg bg-[#22A2EA] text-[#FCFBFD] flex items-center justify-center font-bold text-sm shadow-sm shrink-0 transition-transform group-hover:scale-105">
-                <ShieldCheck className="w-4 h-4 text-white" />
-              </div>
-
-              {!effectiveCollapsed && (
+              {!effectiveCollapsed ? (
                 <div className="flex flex-col min-w-0">
-                  <span className="font-bold text-[#FCFBFD] text-sm tracking-tight leading-tight truncate">
-                    NEXORA
+                  <span className="font-[family-name:var(--font-brand)] text-[22px] leading-none tracking-wide text-[#EA580C] truncate">
+                    INSTOCK
                   </span>
-                  <span className="text-[10px] font-medium text-[#64748B] tracking-wider uppercase">
-                    PLATFORM ADMIN
+                  <span className="text-[11px] font-medium text-[#94A3B8] mt-0.5 tracking-normal">
+                    Platform Admin
                   </span>
                 </div>
+              ) : (
+                <span className="font-[family-name:var(--font-brand)] text-[18px] leading-none tracking-wide text-[#EA580C]">
+                  IN
+                </span>
               )}
             </Link>
 

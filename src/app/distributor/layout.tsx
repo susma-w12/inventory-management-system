@@ -6,9 +6,9 @@ import { requireAuth } from "@/lib/auth/session";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Kathmandu Suppliers - Distributor Admin Portal",
+  title: "Distributor Panel - INSTOCK",
   description:
-    "Distributor Operations Portal for Himalayan FMCG Inventory & Stock Visibility System",
+    "Distributor Operations Portal for INSTOCK Multi-Node Inventory & Stock Visibility System",
 };
 
 export default async function DistributorLayout({

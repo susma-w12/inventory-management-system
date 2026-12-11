@@ -14,6 +14,13 @@ const ICON_MAP: Record<StatCardIconName, React.ComponentType<{ className?: strin
   "alert-triangle": AlertTriangle,
 };
 
+const ICON_CONTAINER_CLASSES: Record<StatCardIconName, string> = {
+  package: "bg-slate-50 border-slate-200 text-slate-700",
+  truck: "bg-sky-50 border-sky-200 text-sky-700",
+  inbox: "bg-amber-50 border-amber-200 text-amber-700",
+  "alert-triangle": "bg-rose-50 border-rose-200 text-rose-600",
+};
+
 interface StatCardProps {
   title: string;
   value: string;
@@ -29,29 +36,39 @@ export function StatCard({
   subtitle,
   subtitleColor = "slate",
   iconName,
-  iconColor = "text-slate-400",
+  iconColor,
 }: StatCardProps) {
   const Icon = ICON_MAP[iconName];
   const subtitleColorClasses = {
-    slate: "text-slate-500",
+    slate: "text-slate-400",
     red: "text-red-600 font-medium",
     amber: "text-amber-600 font-medium",
     emerald: "text-emerald-600 font-medium",
   };
 
   return (
-    <Card className="bg-white border border-slate-200 shadow-sm rounded-xl p-4 sm:p-5">
-      <div className="flex items-center justify-between">
-        <span className="text-[13px] font-medium text-slate-500">{title}</span>
-        <Icon className={cn("h-4 w-4", iconColor)} />
+    <Card className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+      <div
+        className={cn(
+          "w-[38px] h-[38px] rounded-lg border flex items-center justify-center shrink-0",
+          ICON_CONTAINER_CLASSES[iconName]
+        )}
+      >
+        <Icon className={cn("w-4 h-4", iconColor)} />
       </div>
-      <div className="mt-1">
-        <div className="text-lg font-semibold tracking-tight text-slate-900 leading-tight">
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-medium text-slate-500 truncate">{title}</div>
+        <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5">
           {value}
         </div>
-        <p className={cn("text-[12px] mt-1 leading-normal", subtitleColorClasses[subtitleColor])}>
+        <div
+          className={cn(
+            "text-[11px] mt-0.5 tabular-nums truncate",
+            subtitleColorClasses[subtitleColor]
+          )}
+        >
           {subtitle}
-        </p>
+        </div>
       </div>
     </Card>
   );

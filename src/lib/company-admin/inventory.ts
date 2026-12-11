@@ -1,5 +1,6 @@
 import type { Prisma, StockMovementType } from "@/generated/prisma/client";
 import type { WarehouseType } from "@/generated/prisma/enums";
+import { getCompanyOperationalSettings } from "@/lib/company-admin/settings";
 import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
 import { prisma } from "@/lib/prisma";
@@ -1009,12 +1010,13 @@ export async function adjustCompanyStock(params: {
         return a.batch.expiryDate.getTime() - b.batch.expiryDate.getTime();
       });
 
+      const opSettings = await getCompanyOperationalSettings(organizationId);
       const totalAvailable = balances.reduce(
         (sum, b) => sum + Math.max(0, toNumber(b.quantityBase) - toNumber(b.reservedBase)),
         0
       );
 
-      if (qtyBase > totalAvailable) {
+      if (!opSettings.allowNegativeStock && qtyBase > totalAvailable) {
         throw new Error(
           `Insufficient available stock at ${warehouse.name}. Available: ${totalAvailable}, requested removal: ${qtyBase}.`
         );
@@ -1041,6 +1043,35 @@ export async function adjustCompanyStock(params: {
 
         movementRows.push({ batchId: bal.batchId, qty: deduct });
         remaining -= deduct;
+      }
+
+      if (remaining > 0 && opSettings.allowNegativeStock) {
+        const targetBalance = balances[0] ?? null;
+        if (targetBalance) {
+          await tx.inventoryBalance.update({
+            where: { id: targetBalance.id },
+            data: {
+              quantityBase: { decrement: remaining },
+            },
+          });
+          movementRows.push({ batchId: targetBalance.batchId, qty: remaining });
+        } else {
+          await tx.inventoryBalance.create({
+            data: {
+              organizationId,
+              warehouseId: warehouse.id,
+              variantId: variant.id,
+              batchId: requestedBatchId ?? null,
+              quantityBase: -remaining,
+              reservedBase: 0,
+            },
+          });
+          movementRows.push({
+            batchId: requestedBatchId ?? null,
+            qty: remaining,
+          });
+        }
+        remaining = 0;
       }
 
       if (remaining > 0) {

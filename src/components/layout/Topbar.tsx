@@ -12,15 +12,14 @@ import {
   Truck,
   CheckCircle2,
   SlidersHorizontal,
-  HelpCircle,
   Menu,
   LogOut,
   Building2,
-  FileText,
   Boxes,
   Store,
 } from "lucide-react";
 import { useSidebar } from "./SidebarContext";
+import { OrganizationLogoBadge } from "./OrganizationLogoBadge";
 
 export function Topbar() {
   const pathname = usePathname() || "";
@@ -40,10 +39,15 @@ export function Topbar() {
     ? "ramesh@kathmandusuppliers.com.np"
     : "susma.syangdan@himalayanfmcg.com.np";
   const displayRole = authUser
-    ? authUser.organization?.name || getRoleLabel(authUser.role)
+    ? getRoleLabel(authUser.role)
     : isDistributor
-    ? "Kathmandu Suppliers"
-    : "Principal Admin";
+    ? "Distributor Admin"
+    : "Company Admin";
+  const organizationName = authUser?.organization?.name
+    ? authUser.organization.name
+    : isDistributor
+    ? "Distributor"
+    : "Company";
   const displayInitials = displayName
     .split(" ")
     .filter(Boolean)
@@ -61,11 +65,9 @@ export function Topbar() {
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [showHelpMenu, setShowHelpMenu] = useState(false);
 
   const notificationsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
-  const helpRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -80,72 +82,37 @@ export function Topbar() {
       if (profileRef.current && !profileRef.current.contains(target)) {
         setShowProfileMenu(false);
       }
-      if (helpRef.current && !helpRef.current.contains(target)) {
-        setShowHelpMenu(false);
-      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#FCFBFD] border-b border-[#E2E5EF] px-4 sm:px-6 lg:px-8 flex items-center justify-between select-none">
-      {/* LEFT: Mobile Menu Drawer Trigger */}
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#FCFBFD] border-b border-[#E2E5EF] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 select-none">
+      {/* LEFT: Mobile Menu Drawer Trigger & Organization Name */}
+      <div className="flex items-center gap-3 min-w-0">
         {/* Mobile Hamburger Drawer Trigger (only visible on mobile/tablet) */}
         <button
           type="button"
           onClick={toggleMobile}
-          className="lg:hidden p-2 rounded-lg text-[#162B4C] hover:bg-[#F0F1F9] transition-colors border border-[#E2E5EF]"
+          className="lg:hidden p-2 rounded-lg text-[#162B4C] hover:bg-[#F0F1F9] transition-colors border border-[#E2E5EF] shrink-0"
           aria-label="Open navigation menu"
         >
           <Menu className="w-4 h-4" />
         </button>
+
+        <OrganizationLogoBadge
+          name={organizationName}
+          logoUrl={authUser?.organization?.logoUrl}
+        />
+
+        <span className="text-sm sm:text-base font-bold text-[#162B4C] tracking-tight truncate">
+          {organizationName}
+        </span>
       </div>
 
       {/* RIGHT: Actions & User Account */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-
-        {/* Help & Support Button */}
-        <div className="relative" ref={helpRef}>
-          <button
-            type="button"
-            onClick={() => {
-              setShowHelpMenu(!showHelpMenu);
-              setShowNotifications(false);
-              setShowProfileMenu(false);
-            }}
-            title="Help & Documentation"
-            className="p-2 rounded-lg text-[#64748B] hover:text-[#162B4C] hover:bg-[#F0F1F9] transition-colors"
-            aria-label="Help and Documentation"
-          >
-            <HelpCircle className="w-4 h-4" />
-          </button>
-
-          {showHelpMenu && (
-            <div className="absolute right-0 mt-2 w-64 bg-[#FCFBFD] border border-[#E2E5EF] rounded-xl shadow-xl p-3 z-50 animate-in fade-in slide-in-from-top-2 text-xs">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#E2E5EF]">
-                <span className="font-semibold text-[#162B4C]">System Help</span>
-                <span className="text-[10px] font-mono text-[#64748B]">v1.0.4</span>
-              </div>
-              <div className="space-y-1 text-[#64748B]">
-                <a
-                  href="#docs"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    alert("Opening FMCG ERP System Documentation");
-                    setShowHelpMenu(false);
-                  }}
-                  className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-[#F0F1F9] hover:text-[#162B4C] transition-colors font-medium"
-                >
-                  <FileText className="w-4 h-4 text-[#22A2EA]" />
-                  <span>TRD &amp; User Guide</span>
-                </a>
-              </div>
-            </div>
-          )}
-        </div>
-
         {/* Notification Bell with Red Alert Dot */}
         <div className="relative" ref={notificationsRef}>
           <button
@@ -153,7 +120,6 @@ export function Topbar() {
             onClick={() => {
               setShowNotifications(!showNotifications);
               setShowProfileMenu(false);
-              setShowHelpMenu(false);
             }}
             className="relative p-2 rounded-lg text-[#64748B] hover:text-[#162B4C] hover:bg-[#F0F1F9] transition-colors"
             aria-label="System Notifications"
@@ -238,11 +204,19 @@ export function Topbar() {
             onClick={() => {
               setShowProfileMenu(!showProfileMenu);
               setShowNotifications(false);
-              setShowHelpMenu(false);
             }}
             className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-[#F0F1F9] transition-colors group"
             aria-label="User profile menu"
           >
+            <div className="hidden sm:flex flex-col text-right min-w-0">
+              <span className="text-xs font-semibold text-[#162B4C] leading-tight truncate">
+                {displayName}
+              </span>
+              <span className="text-[10px] text-[#64748B] font-medium leading-none mt-0.5">
+                {displayRole}
+              </span>
+            </div>
+
             {/* Avatar with Status Dot */}
             <div className="relative shrink-0">
               <div className="w-8 h-8 rounded-lg bg-[#162B4C] text-[#FCFBFD] flex items-center justify-center font-semibold text-xs shadow-2xs border border-[#E2E5EF]">
@@ -252,15 +226,6 @@ export function Topbar() {
                 title="Online"
                 className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#45C70A] ring-2 ring-[#FCFBFD]"
               />
-            </div>
-
-            <div className="hidden sm:flex flex-col text-left min-w-0">
-              <span className="text-xs font-semibold text-[#162B4C] leading-tight truncate">
-                {displayName}
-              </span>
-              <span className="text-[10px] text-[#64748B] font-medium leading-none mt-0.5">
-                {displayRole}
-              </span>
             </div>
 
             <ChevronDown className="w-3.5 h-3.5 text-[#64748B] transition-transform duration-150 group-hover:text-[#162B4C]" />

@@ -1,4 +1,5 @@
 import type { PurchaseOrderStatus } from "@/generated/prisma/enums";
+import { getCompanyOperationalSettings } from "@/lib/company-admin/settings";
 import { prisma } from "@/lib/prisma";
 import { generateDocumentNumber } from "@/lib/inventory/distributor-receipts";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
@@ -348,7 +349,12 @@ export async function createDistributorPurchaseOrder(
     : new Date();
   const expectedDate = input.expectedDate ? new Date(input.expectedDate) : null;
 
-  let poNumber = generateDocumentNumber("PO");
+  const companySettings = await getCompanyOperationalSettings(
+    ctx.sponsoringCompany.id
+  );
+  let poNumber = generateDocumentNumber(
+    companySettings.purchaseOrderPrefix || "PO"
+  );
   const existingPo = await prisma.purchaseOrder.findFirst({
     where: {
       buyerOrganizationId: ctx.organizationId,
@@ -360,6 +366,7 @@ export async function createDistributorPurchaseOrder(
     poNumber = `${poNumber}-${Math.floor(10 + Math.random() * 90)}`;
   }
 
+  const autoApprove = companySettings.autoApprovePrimaryOrders;
   const created = await prisma.purchaseOrder.create({
     data: {
       poNumber,
@@ -367,7 +374,8 @@ export async function createDistributorPurchaseOrder(
       sellerOrganizationId: ctx.sponsoringCompany.id,
       connectionId: ctx.connection.id,
       destinationWarehouseId: warehouse.id,
-      status: "SUBMITTED",
+      status: autoApprove ? "APPROVED" : "SUBMITTED",
+      ...(autoApprove ? { approvedAt: new Date() } : {}),
       requestedDate,
       expectedDate,
       notes: input.remarks?.trim() || null,

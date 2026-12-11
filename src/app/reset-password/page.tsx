@@ -57,7 +57,7 @@ export default function ResetPasswordPage() {
   return (
     <AuthShell
       title="Set New Password"
-      subtitle="Choose a strong password for your Himalayan FMCG account"
+      subtitle="Choose a strong password for your INSTOCK account"
     >
       <form onSubmit={handleReset} className="space-y-4">
         {error && (

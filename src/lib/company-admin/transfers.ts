@@ -1,4 +1,5 @@
 ﻿import { Prisma } from "@/generated/prisma/client";
+import { getCompanyOperationalSettings } from "@/lib/company-admin/settings";
 import { prisma } from "@/lib/prisma";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
 import {
@@ -667,9 +668,13 @@ export async function createInternalStockTransfer(
       );
     }
 
-    const inTransitWh = await ensureInTransitWarehouse(tx, ctx.organizationId);
+    const [inTransitWh, opSettings] = await Promise.all([
+      ensureInTransitWarehouse(tx, ctx.organizationId),
+      getCompanyOperationalSettings(ctx.organizationId),
+    ]);
     const transferNumber =
-      input.transferNumber?.trim() || generateDocumentNumber("TRF");
+      input.transferNumber?.trim() ||
+      generateDocumentNumber(opSettings.transferNumberPrefix || "TRF");
     const movementDate = new Date(
       input.transferDate || new Date().toISOString().slice(0, 10)
     );

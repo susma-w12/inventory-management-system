@@ -9,6 +9,7 @@ import type {
   UserStatus,
 } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
+import { buildOrganizationLogoUrl } from "@/lib/organization-logo";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getDashboardPathForRole, isRoleCompatibleWithOrg } from "./roles";
 
@@ -19,6 +20,7 @@ export interface AuthOrganization {
   type: OrganizationType;
   status: OrganizationStatus;
   panVat: string | null;
+  logoUrl: string | null;
 }
 
 export interface AuthUserProfile {
@@ -84,6 +86,7 @@ export async function resolveAuthContextForSupabaseUser(
           type: true,
           status: true,
           panVat: true,
+          logoStoragePath: true,
         },
       },
     },
@@ -114,12 +117,35 @@ export async function resolveAuthContextForSupabaseUser(
     };
   }
 
+  const userProfile: AuthUserProfile = {
+    id: dbUser.id,
+    email: dbUser.email,
+    firstName: dbUser.firstName,
+    lastName: dbUser.lastName,
+    phone: dbUser.phone,
+    employeeCode: dbUser.employeeCode,
+    role: dbUser.role,
+    status: dbUser.status,
+    organizationId: dbUser.organizationId,
+    organization: dbUser.organization
+      ? {
+          id: dbUser.organization.id,
+          name: dbUser.organization.name,
+          code: dbUser.organization.code,
+          type: dbUser.organization.type,
+          status: dbUser.organization.status,
+          panVat: dbUser.organization.panVat,
+          logoUrl: buildOrganizationLogoUrl(dbUser.organization.logoStoragePath),
+        }
+      : null,
+  };
+
   if (dbUser.status === "DISABLED") {
     return {
       authenticated: true,
       emailVerified: true,
       supabaseUser,
-      user: dbUser,
+      user: userProfile,
       reason: "ACCOUNT_DISABLED",
     };
   }
@@ -129,7 +155,7 @@ export async function resolveAuthContextForSupabaseUser(
       authenticated: true,
       emailVerified: true,
       supabaseUser,
-      user: dbUser,
+      user: userProfile,
       reason: "PENDING_APPROVAL",
     };
   }
@@ -140,7 +166,7 @@ export async function resolveAuthContextForSupabaseUser(
         authenticated: true,
         emailVerified: true,
         supabaseUser,
-        user: dbUser,
+        user: userProfile,
         reason: "ORG_NOT_ACTIVE",
       };
     }
@@ -151,7 +177,7 @@ export async function resolveAuthContextForSupabaseUser(
       authenticated: true,
       emailVerified: true,
       supabaseUser,
-      user: dbUser,
+      user: userProfile,
       reason: "ROLE_MISMATCH",
     };
   }
@@ -160,7 +186,7 @@ export async function resolveAuthContextForSupabaseUser(
     authenticated: true,
     emailVerified: true,
     supabaseUser,
-    user: dbUser,
+    user: userProfile,
     reason: "OK",
   };
 }

@@ -1,230 +1,431 @@
 "use client";
 
-import React, { useState } from "react";
-import { BarChart3, ShieldAlert, Calendar, Printer } from "lucide-react";
-import { PrimarySecondaryReport } from "@/components/company-admin/reports/PrimarySecondaryReport";
-import { ExpiryRiskReport } from "@/components/company-admin/reports/ExpiryRiskReport";
-import { ToastContainer, ToastMessage } from "@/components/ui/Toast";
-import type { DistributorPerformance, ExpiryRiskItem } from "@/types";
+import React, { useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Calendar,
+  Download,
+  PackageCheck,
+  Printer,
+  TrendingUp,
+  Warehouse,
+} from "lucide-react";
+import type {
+  CompanyReportsSnapshot,
+  ReportRange,
+} from "@/lib/company-admin/reports";
+import { formatNPR } from "@/lib/utils";
+import { ToastContainer, type ToastMessage } from "@/components/ui/Toast";
+import { PrimarySecondaryReport } from "./PrimarySecondaryReport";
+import { ExpiryRiskReport } from "./ExpiryRiskReport";
+import { TransfersSlaReport } from "./TransfersSlaReport";
+import { WarehouseStockReport } from "./WarehouseStockReport";
+
+type ReportTab =
+  | "primary-secondary"
+  | "expiry-risk"
+  | "transfers-sla"
+  | "warehouse-stock";
 
 interface CompanyReportsClientProps {
-  performanceData: DistributorPerformance[];
-  expiryRiskData: ExpiryRiskItem[];
+  snapshot: CompanyReportsSnapshot;
 }
 
-export function CompanyReportsClient({
-  performanceData,
-  expiryRiskData,
-}: CompanyReportsClientProps) {
-  const [activeTab, setActiveTab] = useState<"primary-secondary" | "expiry-risk">(
-    "primary-secondary",
-  );
-  const [dateRange, setDateRange] = useState("current-mtd");
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const str = value == null ? "" : String(value);
+  return `"${str.replaceAll('"', '""')}"`;
+}
+
+export function CompanyReportsClient({ snapshot }: CompanyReportsClientProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isPending, startTransition] = useTransition();
+  const [activeTab, setActiveTab] = useState<ReportTab>("primary-secondary");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const addToast = (toast: Omit<ToastMessage, "id">) => {
-    const id = Date.now().toString();
-    setToasts((prev) => [...prev, { ...toast, id }]);
+  const { summary, settings } = snapshot;
+
+  const pushToast = (
+    title: string,
+    message: string,
+    type: ToastMessage["type"] = "success",
+  ) => {
+    setToasts((prev) => [
+      ...prev,
+      { id: Date.now().toString(), title, message, type },
+    ]);
   };
 
-  const handleDismissToast = (id: string) => {
+  const dismissToast = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const handleExportCSV = (reportName: string) => {
-    let headers: string[] = [];
-    let rows: string[] = [];
+  const handleRangeChange = (nextRange: ReportRange) => {
+    startTransition(() => {
+      router.push(`${pathname}?range=${nextRange}`);
+    });
+  };
 
-    if (reportName === "Primary_vs_Secondary_Offtake") {
+  const handleExportCsv = () => {
+    let headers: string[] = [];
+    let rows: Array<Array<string | number | null>> = [];
+    let filename = `nexora_report_${snapshot.range}.csv`;
+
+    if (activeTab === "primary-secondary") {
       headers = [
-        "Distributor Code",
-        "Distributor Name",
-        "Region",
-        "PAN/VAT",
+        "Distributor",
+        "Territory",
         "Primary Cases",
-        "Primary Value NPR",
+        "Primary Value (NPR)",
         "Secondary Cases",
-        "Secondary Value NPR",
-        "Inventory Cases",
-        "Sell-Through %",
-        "Stock Cover Days",
+        "Secondary Value (NPR)",
+        "Godown Stock (Cases)",
+        "Sell-Through (%)",
+        "Stock Cover (Days)",
         "Health Status",
       ];
-      rows = performanceData.map((d) =>
-        [
-          `"${d.distributorCode}"`,
-          `"${d.distributorName}"`,
-          `"${d.region}"`,
-          `"${d.panVat}"`,
-          d.primaryCases,
-          d.primaryValueNPR,
-          d.secondaryCases,
-          d.secondaryValueNPR,
-          d.inventoryCases,
-          d.sellThroughRate,
-          d.stockCoverDays,
-          `"${d.healthStatus}"`,
-        ].join(","),
-      );
-    } else {
+      rows = snapshot.distributorPerformance.map((d) => [
+        d.distributorName,
+        d.territory,
+        d.primaryCases,
+        d.primaryValueNPR,
+        d.secondaryCases,
+        d.secondaryValueNPR,
+        d.inventoryCases,
+        d.sellThroughRate,
+        d.stockCoverDays,
+        d.healthStatus,
+      ]);
+      filename = `primary_vs_secondary_${snapshot.range}.csv`;
+    } else if (activeTab === "expiry-risk") {
       headers = [
+        "Product",
+        "SKU",
+        "Warehouse / Node",
+        "Node Type",
         "Batch Code",
-        "SKU Code",
-        "Product Variant",
-        "Warehouse",
-        "Mfg Date",
         "Expiry Date",
         "Days Remaining",
-        "Quantity Base",
-        "Risk Value NPR",
+        "Qty (Cases)",
+        "Value (NPR)",
         "Risk Level",
       ];
-      rows = expiryRiskData.map((item) =>
-        [
-          `"${item.batchCode}"`,
-          `"${item.skuCode}"`,
-          `"${item.variantName}"`,
-          `"${item.locationName}"`,
-          `"${item.mfgDate}"`,
-          `"${item.expiryDate}"`,
-          item.daysRemaining,
-          item.quantityBase,
-          item.totalRiskValueNPR,
-          `"${item.riskLevel}"`,
-        ].join(","),
-      );
+      rows = snapshot.expiryRiskItems.map((e) => [
+        e.productName,
+        e.sku,
+        e.warehouseName,
+        e.warehouseType,
+        e.batchNumber,
+        e.expiryDate,
+        e.daysRemaining,
+        e.qtyCases,
+        e.valueNPR,
+        e.riskLevel,
+      ]);
+      filename = `expiry_risk_batches.csv`;
+    } else if (activeTab === "transfers-sla") {
+      headers = [
+        "Transfer Number",
+        "From Warehouse",
+        "To Warehouse",
+        "Dispatched Date",
+        "Completed Date",
+        "Transit Days",
+        "Total Cases",
+        "Status",
+        "Aging Flag",
+      ];
+      rows = snapshot.transfersSla.map((t) => [
+        t.transferNumber,
+        t.fromWarehouseName,
+        t.toWarehouseName,
+        t.transferDate,
+        t.completedAt,
+        t.transitDays,
+        t.totalCases,
+        t.status,
+        t.isAging ? "AGING" : "OK",
+      ]);
+      filename = `transfers_sla_${snapshot.range}.csv`;
+    } else {
+      headers = [
+        "Warehouse",
+        "Code",
+        "Active SKUs",
+        "Available Cases",
+        "Utilization (%)",
+        "Stock Value (NPR)",
+      ];
+      rows = snapshot.warehouseSummaries.map((w) => [
+        w.name,
+        w.code,
+        w.skuCount,
+        w.totalCases,
+        w.utilizationPct,
+        w.stockValueNPR,
+      ]);
+      filename = `warehouse_valuation.csv`;
     }
 
-    const filename = `${reportName}_${dateRange.toUpperCase()}.csv`;
-    const csv = `${headers.join(",")}\n${rows.join("\n")}\n`;
+    const csv = [
+      headers.map(escapeCsvCell).join(","),
+      ...rows.map((r) => r.map(escapeCsvCell).join(",")),
+    ].join("\n");
+
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", filename);
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    addToast({
-      type: "success",
-      title: "Report Exported Successfully",
-      description: `${filename} has been generated and downloaded.`,
-    });
+    pushToast("Export Ready", `Downloaded ${filename}`, "success");
   };
 
-  const handlePromoteBatch = (item: ExpiryRiskItem) => {
-    addToast({
-      type: "info",
-      title: `FEFO Priority Updated: ${item.batchCode}`,
-      description: `${item.variantName} (${item.daysRemaining} days remaining) prioritized for upcoming primary dispatches and trade promo schemes.`,
-    });
-  };
-
-  const criticalCount = expiryRiskData.filter(
-    (item) => item.riskLevel === "critical",
-  ).length;
+  const tabs: Array<{
+    id: ReportTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+  }> = [
+    {
+      id: "primary-secondary",
+      label: "Primary vs. Secondary",
+      icon: TrendingUp,
+    },
+    {
+      id: "expiry-risk",
+      label: "Expiry & Batch Risk",
+      icon: AlertTriangle,
+      badge:
+        summary.criticalBatchCount > 0
+          ? `${summary.criticalBatchCount}`
+          : undefined,
+    },
+    {
+      id: "transfers-sla",
+      label: "Transfers & SLA",
+      icon: ArrowLeftRight,
+      badge:
+        summary.agingTransferCount > 0
+          ? `${summary.agingTransferCount}`
+          : undefined,
+    },
+    {
+      id: "warehouse-stock",
+      label: "Warehouse Stock",
+      icon: Warehouse,
+      badge:
+        summary.lowStockSkuCount > 0
+          ? `${summary.lowStockSkuCount}`
+          : undefined,
+    },
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
-              Executive FMCG Analytics
-            </span>
-            <span className="text-xs text-gray-400">
-              Multi-Node Stock Intelligence
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
-            Inventory &amp; Sales Reports
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#162B4C] leading-tight">
+            Reports
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Audit primary pipeline absorption against retail sales offtake and monitor batch expiration liabilities.
+          <p className="text-[12px] font-normal text-[#64748B] mt-0.5">
+            Primary vs. secondary offtake, batch expiry risk, transfer SLA, and
+            warehouse valuation ({snapshot.rangeLabel})
           </p>
         </div>
 
-        {/* Global Date Range & Print */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="flex items-center gap-1.5 bg-white border border-gray-200 px-3 py-2 rounded-xl text-xs shadow-xs">
-            <Calendar className="w-3.5 h-3.5 text-gray-400" />
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <div className="relative">
+            <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-              className="bg-transparent font-medium text-gray-700 focus:outline-none cursor-pointer"
+              aria-label="Report date range"
+              value={snapshot.range}
+              disabled={isPending}
+              onChange={(e) => handleRangeChange(e.target.value as ReportRange)}
+              className="pl-8 pr-7 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-400 disabled:opacity-60"
             >
-              <option value="current-mtd">Current Month (MTD)</option>
-              <option value="last-30d">Last 30 Days</option>
-              <option value="last-90d">Last 90 Days</option>
-              <option value="all-time">All Time Consolidated</option>
+              <option value="mtd">Month to Date</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="all">All Time</option>
             </select>
           </div>
 
           <button
-            onClick={() => window.print()}
-            className="p-2 rounded-xl bg-white border border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-50 shadow-xs transition-colors"
-            title="Print Report"
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <Printer className="w-4 h-4" />
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-[#162B4C] hover:bg-[#0F1D33] text-white rounded-lg transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Print
           </button>
         </div>
       </div>
 
-      {/* Main Tab Switcher */}
-      <div className="border-b border-gray-200 flex items-center gap-6 text-xs sm:text-sm">
-        <button
-          onClick={() => setActiveTab("primary-secondary")}
-          className={`pb-3 font-semibold transition-all flex items-center gap-2 relative ${
-            activeTab === "primary-secondary"
-              ? "text-emerald-700 font-bold"
-              : "text-gray-500 hover:text-gray-900"
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          Primary vs. Secondary Offtake
-          {activeTab === "primary-secondary" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-600 rounded-full" />
-          )}
-        </button>
+      {/* 4-Card Compact Horizontal KPI Row (StatCard style) */}
+      <div
+        className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 transition-opacity ${
+          isPending ? "opacity-60" : "opacity-100"
+        }`}
+      >
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg border border-slate-200 bg-slate-50 text-[#162B4C] flex items-center justify-center shrink-0">
+            <TrendingUp className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 truncate">
+              Primary Sales (PO)
+            </p>
+            <p className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5 truncate">
+              {formatNPR(summary.primaryValueNPR)}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums truncate">
+              {summary.primaryCases.toLocaleString()} cases billed
+            </p>
+          </div>
+        </div>
 
-        <button
-          onClick={() => setActiveTab("expiry-risk")}
-          className={`pb-3 font-semibold transition-all flex items-center gap-2 relative ${
-            activeTab === "expiry-risk"
-              ? "text-rose-700 font-bold"
-              : "text-gray-500 hover:text-gray-900"
-          }`}
-        >
-          <ShieldAlert className="w-4 h-4" />
-          Expiry Risk &amp; FEFO Aging
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-100 text-rose-800 font-bold">
-            {criticalCount} Critical
-          </span>
-          {activeTab === "expiry-risk" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-rose-600 rounded-full" />
-          )}
-        </button>
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg border border-[#22A2EA]/30 bg-[#22A2EA]/10 text-[#162B4C] flex items-center justify-center shrink-0">
+            <PackageCheck className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 truncate">
+              Secondary Offtake
+            </p>
+            <p className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5 truncate">
+              {formatNPR(summary.secondaryValueNPR)}
+            </p>
+            <p className="text-[11px] text-[#162B4C] font-medium mt-0.5 tabular-nums truncate">
+              {summary.sellThroughRate}% sell-through ({summary.secondaryCases.toLocaleString()}{" "}
+              cases)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg border border-rose-200 bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 truncate">
+              Expiry Exposure
+            </p>
+            <p className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5 truncate">
+              {formatNPR(summary.expiryExposureNPR)}
+            </p>
+            <p className="text-[11px] text-rose-600 mt-0.5 tabular-nums truncate">
+              {summary.criticalBatchCount} critical · {summary.warningBatchCount}{" "}
+              warning
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3.5 px-4 py-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="w-[38px] h-[38px] rounded-lg border border-amber-200 bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+            <ArrowLeftRight className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 truncate">
+              Stock & Transfer SLA
+            </p>
+            <p className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 leading-tight mt-0.5 truncate">
+              {formatNPR(summary.warehouseStockValueNPR)}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums truncate">
+              {summary.agingTransferCount} aging transfers ·{" "}
+              {summary.lowStockSkuCount} low-stock SKUs
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* Tab Panels */}
-      {activeTab === "primary-secondary" ? (
-        <PrimarySecondaryReport
-          data={performanceData}
-          onExport={() => handleExportCSV("Primary_vs_Secondary_Offtake")}
-        />
-      ) : (
-        <ExpiryRiskReport
-          data={expiryRiskData}
-          onExport={() => handleExportCSV("Expiry_Risk_FEFO_Aging")}
-          onPromoteAction={handlePromoteBatch}
-        />
-      )}
+      {/* Navigation Tabs */}
+      <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto print:hidden">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap transition-colors ${
+                isActive
+                  ? "border-[#162B4C] text-[#162B4C] bg-[#22A2EA]/5"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+              {tab.badge && (
+                <span
+                  className={`px-1.5 py-0.5 text-[10px] font-semibold rounded-full tabular-nums ${
+                    isActive
+                      ? "bg-[#162B4C] text-white"
+                      : "bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-      {/* Toast Notification Container */}
-      <ToastContainer toasts={toasts} onDismiss={handleDismissToast} />
+      {/* Active Report Content */}
+      <div className={isPending ? "opacity-60 pointer-events-none" : ""}>
+        {activeTab === "primary-secondary" && (
+          <PrimarySecondaryReport
+            data={snapshot.distributorPerformance}
+            summary={summary}
+          />
+        )}
+
+        {activeTab === "expiry-risk" && (
+          <ExpiryRiskReport
+            data={snapshot.expiryRiskItems}
+            summary={summary}
+            criticalDays={settings.expiryCriticalDays}
+            warningDays={settings.expiryWarningDays}
+          />
+        )}
+
+        {activeTab === "transfers-sla" && (
+          <TransfersSlaReport
+            data={snapshot.transfersSla}
+            summary={summary}
+            agingDays={settings.transferAgingDays}
+          />
+        )}
+
+        {activeTab === "warehouse-stock" && (
+          <WarehouseStockReport
+            warehouses={snapshot.warehouseSummaries}
+            lowStockItems={snapshot.lowStockItems}
+            lowStockThresholdCases={settings.lowStockThresholdCases}
+          />
+        )}
+      </div>
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

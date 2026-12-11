@@ -6,9 +6,9 @@ import { requireAuth } from "@/lib/auth/session";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Company Admin - Himalayan FMCG Inventory System",
+  title: "Company Panel - INSTOCK",
   description:
-    "Company Admin Portal for Multi-Node FMCG Inventory & Stock Visibility System (Nepal)",
+    "Company Admin Portal for INSTOCK Multi-Node Inventory & Stock Visibility System",
 };
 
 export default async function CompanyAdminLayout({

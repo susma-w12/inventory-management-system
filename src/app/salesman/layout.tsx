@@ -22,6 +22,7 @@ export default async function SalesmanLayout({
           employeeCode: portalProfile.salesmanCode,
           territory: portalProfile.assignedBeat,
           distributorName: portalProfile.distributorName,
+          distributorLogoUrl: portalProfile.distributorLogoUrl,
         }}
       >
         {children}

@@ -106,6 +106,7 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
         warehouseId: data.locationId,
         cases: data.cases,
         quantityBase: data.quantityBase,
+        reorderLevelCases: data.reorderLevelCases ?? null,
         batchCode: data.batchCode || null,
         mfgDate: data.mfgDate || null,
         expiryDate: data.expiryDate || null,
@@ -147,6 +148,9 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
         quantityBase: data.quantityBase,
         reasonCode: data.reasonCode,
         notes: data.notes,
+        batchCode: data.batchCode,
+        mfgDate: data.mfgDate,
+        expiryDate: data.expiryDate,
       });
 
       if (!res.ok) {
@@ -514,6 +518,7 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
       {/* 4. DATA TABLE */}
       <StockTable
         rows={paginatedRows}
+        disableExpand={locationFilter !== "all" && locationFilter.trim().length > 0}
         onInspectLedger={(variantId) => {
           setSelectedVariantId(variantId);
           setIsDrawerOpen(true);

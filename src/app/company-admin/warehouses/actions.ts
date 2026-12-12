@@ -11,6 +11,20 @@ import {
   type WarehouseMutationPayload,
 } from "@/lib/company-admin/warehouses";
 
+const WAREHOUSE_REVALIDATION_PATHS = [
+  "/company-admin/warehouses",
+  "/company-admin/inventory",
+  "/company-admin/transfers",
+  "/company-admin/orders",
+  "/company-admin/reports",
+] as const;
+
+function revalidateWarehousePaths() {
+  for (const path of WAREHOUSE_REVALIDATION_PATHS) {
+    revalidatePath(path);
+  }
+}
+
 export async function createWarehouseAction(
   payload: WarehouseMutationPayload
 ): Promise<WarehouseActionResult<CompanyWarehouseItem>> {
@@ -27,7 +41,7 @@ export async function createWarehouseAction(
     });
 
     if (result.ok) {
-      revalidatePath("/company-admin/warehouses");
+      revalidateWarehousePaths();
     }
 
     return result;
@@ -55,7 +69,7 @@ export async function updateWarehouseAction(
     });
 
     if (result.ok) {
-      revalidatePath("/company-admin/warehouses");
+      revalidateWarehousePaths();
     }
 
     return result;
@@ -83,7 +97,7 @@ export async function toggleWarehouseStatusAction(
     });
 
     if (result.ok) {
-      revalidatePath("/company-admin/warehouses");
+      revalidateWarehousePaths();
     }
 
     return result;

@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import type { NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { COMPANY_SETTINGS_CACHE_TAG } from "@/lib/company-admin/settings";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
 import { validatePasswordStrength } from "@/lib/validations/auth";
@@ -441,6 +443,10 @@ export async function acceptSponsoredDistributorInvitation(params: {
         connectionId: connection.id,
       };
     });
+
+    // The new distributor organization has a settings row now. Clear the
+    // settings cache so no earlier default read can stay cached for it.
+    revalidateTag(COMPANY_SETTINGS_CACHE_TAG, "max");
 
     await recordPlatformAuditLog({
       actorUserId: txResult.userId,

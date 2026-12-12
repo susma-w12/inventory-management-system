@@ -2,8 +2,6 @@ import { CreateInvoiceClient } from "@/components/distributor/sales/CreateInvoic
 import { getCreateInvoiceFormData } from "@/lib/distributor/sales";
 import { requireDistributorAdminContext } from "@/lib/distributor/warehouses";
 
-export const dynamic = "force-dynamic";
-
 interface CreateNewInvoicePageProps {
   searchParams: Promise<{ orderId?: string }>;
 }

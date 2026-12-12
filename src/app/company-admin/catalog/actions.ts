@@ -20,6 +20,78 @@ import {
   type ProductMutationPayload,
   type VariantMutationPayload,
 } from "@/lib/company-admin/catalog";
+import {
+  createCompanyUnit,
+  setCompanyUnitStatus,
+  updateCompanyUnit,
+  type CatalogUnitItem,
+  type UnitActionResult,
+  type UnitMutationPayload,
+} from "@/lib/company-admin/units";
+
+export async function createUnitAction(
+  payload: UnitMutationPayload
+): Promise<UnitActionResult<CatalogUnitItem>> {
+  const auth = await requireCompanyAdminContext();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  try {
+    const res = await createCompanyUnit({
+      actorUserId: auth.user.id,
+      organizationId: auth.organizationId,
+      payload,
+    });
+    if (res.ok) revalidatePath("/company-admin/catalog");
+    return res;
+  } catch (err) {
+    console.error("[createUnitAction] Error:", err);
+    return { ok: false, error: "Unable to create unit right now." };
+  }
+}
+
+export async function updateUnitAction(
+  unitId: string,
+  payload: UnitMutationPayload
+): Promise<UnitActionResult<CatalogUnitItem>> {
+  const auth = await requireCompanyAdminContext();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  try {
+    const res = await updateCompanyUnit({
+      actorUserId: auth.user.id,
+      organizationId: auth.organizationId,
+      unitId,
+      payload,
+    });
+    if (res.ok) revalidatePath("/company-admin/catalog");
+    return res;
+  } catch (err) {
+    console.error("[updateUnitAction] Error:", err);
+    return { ok: false, error: "Unable to update unit right now." };
+  }
+}
+
+export async function toggleUnitStatusAction(
+  unitId: string,
+  isActive: boolean
+): Promise<UnitActionResult<CatalogUnitItem>> {
+  const auth = await requireCompanyAdminContext();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  try {
+    const res = await setCompanyUnitStatus({
+      actorUserId: auth.user.id,
+      organizationId: auth.organizationId,
+      unitId,
+      isActive,
+    });
+    if (res.ok) revalidatePath("/company-admin/catalog");
+    return res;
+  } catch (err) {
+    console.error("[toggleUnitStatusAction] Error:", err);
+    return { ok: false, error: "Unable to update unit status right now." };
+  }
+}
 
 export async function createCategoryAction(
   payload: CategoryMutationPayload

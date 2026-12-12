@@ -10,12 +10,14 @@ import type {
   CatalogVariantItem,
   VariantMutationPayload,
 } from "@/lib/company-admin/catalog";
+import type { CatalogUnitItem } from "@/lib/company-admin/unit-types";
 
 interface AddVariantModalProps {
   isOpen: boolean;
   onClose: () => void;
   product: CatalogProductItem | null;
   initialVariant?: CatalogVariantItem | null;
+  units?: CatalogUnitItem[];
   onSubmit: (
     payload: VariantMutationPayload,
     editingVariantId?: string
@@ -27,12 +29,16 @@ export function AddVariantModal({
   onClose,
   product,
   initialVariant,
+  units = [],
   onSubmit,
 }: AddVariantModalProps) {
+  const activeUnits = units.filter((u) => u.isActive);
+  const defaultBaseUnit = activeUnits[0]?.symbol || "piece";
+
   const [variantName, setVariantName] = useState("");
   const [skuCode, setSkuCode] = useState("");
   const [barcode, setBarcode] = useState("");
-  const [baseUnit, setBaseUnit] = useState("piece");
+  const [baseUnit, setBaseUnit] = useState(defaultBaseUnit);
   const [caseUnitName, setCaseUnitName] = useState("Case");
   const [factorToBase, setFactorToBase] = useState(24);
   const [sizeValue, setSizeValue] = useState<number | "">("");
@@ -65,7 +71,7 @@ export function AddVariantModal({
       setVariantName("");
       setSkuCode("");
       setBarcode("");
-      setBaseUnit("piece");
+      setBaseUnit(defaultBaseUnit);
       setCaseUnitName("Case");
       setFactorToBase(24);
       setSizeValue("");
@@ -77,7 +83,7 @@ export function AddVariantModal({
       setFormError("");
       setIsSubmitting(false);
     }
-  }, [initialVariant, isOpen, product]);
+  }, [initialVariant, isOpen, product, defaultBaseUnit]);
 
   if (!product) return null;
 
@@ -202,14 +208,19 @@ export function AddVariantModal({
               onChange={(e) => setBaseUnit(e.target.value)}
               className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 font-medium capitalize"
             >
-              <option value="piece">Piece</option>
-              <option value="packet">Packet</option>
-              <option value="pouch">Pouch</option>
-              <option value="bottle">Bottle</option>
-              <option value="jar">Jar</option>
-              <option value="tin">Tin</option>
-              <option value="pack">Pack</option>
+              {activeUnits.map((unit) => (
+                <option key={unit.id} value={unit.symbol}>
+                  {unit.name} ({unit.symbol})
+                </option>
+              ))}
+              {baseUnit &&
+                !activeUnits.some((u) => u.symbol === baseUnit) && (
+                  <option value={baseUnit}>{baseUnit} (not active)</option>
+                )}
             </select>
+            <span className="text-[10px] text-slate-400 mt-1 block">
+              Manage this list in the Units of Measurement tab
+            </span>
           </div>
         </div>
 

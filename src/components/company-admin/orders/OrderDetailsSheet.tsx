@@ -111,11 +111,8 @@ export function OrderDetailsSheet({
 
   const isPending = order.Status === "submitted";
   const canDispatch =
-    order.Status === "approved" ||
-    order.Status === "partly_dispatched" ||
-    (order.Status !== "rejected" &&
-      order.Status !== "cancelled" &&
-      order.totalRemainingCases > 0);
+    (order.Status === "approved" || order.Status === "partly_dispatched") &&
+    order.totalRemainingCases > 0;
 
   return (
     <Sheet

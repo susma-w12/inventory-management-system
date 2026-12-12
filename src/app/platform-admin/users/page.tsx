@@ -6,8 +6,6 @@ import {
   SerializedUser,
 } from "@/components/platform-admin/UsersClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function PlatformAdminUsersPage() {
   const currentUser = await requireAuth(["PLATFORM_ADMIN"]);
 

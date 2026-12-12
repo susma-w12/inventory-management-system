@@ -3,8 +3,6 @@ import { requireAuth } from "@/lib/auth/session";
 import { getSalesmanOrderDetails } from "@/lib/salesman/orders";
 import { SalesmanOrderDetailsClient } from "@/components/salesman/SalesmanOrderDetailsClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function SalesmanOrderDetailsPage({
   params,
 }: {

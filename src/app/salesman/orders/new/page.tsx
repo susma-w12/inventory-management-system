@@ -3,8 +3,6 @@ import { requireAuth } from "@/lib/auth/session";
 import { getSalesmanNewOrderFormData } from "@/lib/salesman/orders";
 import { SalesmanNewOrderClient } from "@/components/salesman/SalesmanNewOrderClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function SalesmanNewOrderPage() {
   const user = await requireAuth(["SALESMAN"]);
   if (!user.organizationId) {

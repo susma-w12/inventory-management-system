@@ -3,8 +3,6 @@ import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 import { getCompanyOrdersPageData } from "@/lib/company-admin/orders";
 import { OrdersClient } from "@/components/company-admin/orders/OrdersClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorOrdersPage() {
   const auth = await requireCompanyAdminContext();
   if (!auth.ok) {

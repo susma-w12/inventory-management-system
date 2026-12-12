@@ -20,8 +20,6 @@ import { InventoryAlertsCard } from "@/components/distributor/dashboard/Inventor
 import { getDistributorDashboardData } from "@/lib/distributor/dashboard";
 import { requireDistributorAdminContext } from "@/lib/distributor/warehouses";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorDashboardPage() {
   const auth = await requireDistributorAdminContext();
 

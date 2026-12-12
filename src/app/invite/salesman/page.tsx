@@ -4,8 +4,6 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { getSalesmanInvitationPreview } from "@/lib/auth/salesman-onboarding";
 import { AcceptSalesmanInviteForm } from "@/components/auth/AcceptSalesmanInviteForm";
 
-export const dynamic = "force-dynamic";
-
 interface InviteSalesmanPageProps {
   searchParams: Promise<{ token?: string }>;
 }

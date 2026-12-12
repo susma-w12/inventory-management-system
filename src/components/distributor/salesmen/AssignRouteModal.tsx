@@ -10,6 +10,7 @@ import {
   Route,
   Loader2,
   Users,
+  Plus,
 } from "lucide-react";
 import {
   Dialog,
@@ -29,6 +30,7 @@ import type {
   DistributorSalesmenDirectoryData,
 } from "@/lib/distributor/salesmen";
 import { saveSalesmanRouteAssignmentsAction } from "@/app/distributor/salesmen/actions";
+import { createBeatAction } from "@/app/distributor/beats/actions";
 
 interface AssignRouteModalProps {
   open: boolean;
@@ -37,6 +39,7 @@ interface AssignRouteModalProps {
   beatOptions: DistributorBeatOption[];
   retailerOptions: DistributorRetailerOption[];
   initialSalesmanId?: string | null;
+  onBeatCreated?: (beat: DistributorBeatOption) => void;
   onSaved: (
     directory: DistributorSalesmenDirectoryData,
     summary: {
@@ -56,6 +59,7 @@ export function AssignRouteModal({
   beatOptions,
   retailerOptions,
   initialSalesmanId,
+  onBeatCreated,
   onSaved,
 }: AssignRouteModalProps) {
   const defaultSalesmanId = useMemo(() => {
@@ -83,6 +87,60 @@ export function AssignRouteModal({
   const [retailerSearch, setRetailerSearch] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [localCreatedBeats, setLocalCreatedBeats] = useState<
+    DistributorBeatOption[]
+  >([]);
+  const [showAddRoute, setShowAddRoute] = useState(false);
+  const [newRouteName, setNewRouteName] = useState("");
+  const [isCreatingRoute, setIsCreatingRoute] = useState(false);
+  const [createRouteError, setCreateRouteError] = useState<string | null>(null);
+
+  const mergedBeatOptions = useMemo(() => {
+    const byId = new Map<string, DistributorBeatOption>();
+    for (const b of beatOptions) byId.set(b.id, b);
+    for (const b of localCreatedBeats) byId.set(b.id, b);
+    return Array.from(byId.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+  }, [beatOptions, localCreatedBeats]);
+
+  const handleCreateRoute = async () => {
+    const trimmed = newRouteName.trim();
+    if (!trimmed) {
+      setCreateRouteError("Route name is required.");
+      return;
+    }
+
+    setCreateRouteError(null);
+    setIsCreatingRoute(true);
+    try {
+      const res = await createBeatAction({ name: trimmed });
+      if (!res.ok) {
+        setCreateRouteError(res.error);
+        return;
+      }
+
+      const createdBeat: DistributorBeatOption = {
+        id: res.data.id,
+        code: res.data.code,
+        name: res.data.name,
+        area: res.data.area,
+      };
+      setLocalCreatedBeats((prev) => [...prev, createdBeat]);
+      setSelectedBeatIds((prev) =>
+        prev.includes(createdBeat.id) ? prev : [...prev, createdBeat.id]
+      );
+      setNewRouteName("");
+      setShowAddRoute(false);
+      onBeatCreated?.(createdBeat);
+    } catch (err) {
+      setCreateRouteError(
+        err instanceof Error ? err.message : "Failed to create route."
+      );
+    } finally {
+      setIsCreatingRoute(false);
+    }
+  };
 
   const selectedSalesman = useMemo(
     () => salesmen.find((s) => s.id === selectedSalesmanId) ?? null,
@@ -303,36 +361,88 @@ export function AssignRouteModal({
                     <MapPin className="w-3.5 h-3.5 text-slate-500" />
                     2. Select Beats ({selectedBeatIds.length} selected)
                   </label>
-                  {beatOptions.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedBeatIds(beatOptions.map((b) => b.id))
-                        }
-                        className="text-[11px] font-medium text-slate-600 hover:text-slate-900"
-                      >
-                        Select All
-                      </button>
-                      <span className="text-slate-300">|</span>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBeatIds([])}
-                        className="text-[11px] font-medium text-slate-500 hover:text-slate-800"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddRoute((prev) => !prev);
+                        setCreateRouteError(null);
+                      }}
+                      className="text-[11px] font-medium text-slate-700 hover:text-slate-900 inline-flex items-center gap-0.5"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Add Route
+                    </button>
+                    {mergedBeatOptions.length > 0 && (
+                      <>
+                        <span className="text-slate-300">|</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedBeatIds(mergedBeatOptions.map((b) => b.id))
+                          }
+                          className="text-[11px] font-medium text-slate-600 hover:text-slate-900"
+                        >
+                          Select All
+                        </button>
+                        <span className="text-slate-300">|</span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBeatIds([])}
+                          className="text-[11px] font-medium text-slate-500 hover:text-slate-800"
+                        >
+                          Clear
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                {beatOptions.length === 0 ? (
+                {showAddRoute && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={newRouteName}
+                        onChange={(e) => setNewRouteName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleCreateRoute();
+                          }
+                        }}
+                        placeholder="New route name (e.g., New Road & Ason)"
+                        disabled={isCreatingRoute}
+                        className="h-8 text-xs bg-white border-slate-200 flex-1"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isCreatingRoute || !newRouteName.trim()}
+                        onClick={handleCreateRoute}
+                        className="h-8 px-3 text-xs bg-slate-900 hover:bg-slate-800 text-white shrink-0"
+                      >
+                        {isCreatingRoute ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          "Save"
+                        )}
+                      </Button>
+                    </div>
+                    {createRouteError && (
+                      <p className="text-[11px] text-red-600">
+                        {createRouteError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {mergedBeatOptions.length === 0 ? (
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
-                    No active beats found in your distributor organization.
+                    No active beats found in your distributor organization. Click &ldquo;+ Add Route&rdquo; above to create one.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    {beatOptions.map((beat) => {
+                    {mergedBeatOptions.map((beat) => {
                       const isChecked = selectedBeatSet.has(beat.id);
                       const count = retailerCountByBeat.get(beat.id) ?? 0;
                       return (

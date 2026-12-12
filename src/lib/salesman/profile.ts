@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { buildOrganizationLogoUrl } from "@/lib/organization-logo";
 import type { AuthUserProfile } from "@/lib/auth/session";
@@ -21,9 +22,9 @@ export interface SalesmanPortalProfileData {
   totalCasesBooked: number;
 }
 
-export async function getSalesmanPortalProfile(
-  authUser: AuthUserProfile
-): Promise<SalesmanPortalProfileData> {
+// Cached per request so the salesman layout and the page share one set of reads.
+export const getSalesmanPortalProfile = cache(
+  async (authUser: AuthUserProfile): Promise<SalesmanPortalProfileData> => {
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -134,4 +135,5 @@ export async function getSalesmanPortalProfile(
     ordersThisMonth: monthlyOrders.length,
     totalCasesBooked: Math.round(totalCases),
   };
-}
+  }
+);

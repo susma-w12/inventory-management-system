@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Boxes,
@@ -17,11 +16,19 @@ import {
   FileText,
   X,
   CheckCircle2,
+  Plus,
+  Upload,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { DistributorGodownStockItem } from "@/types";
+import { AddOpeningStockModal } from "@/components/company-admin/inventory/AddOpeningStockModal";
+import { ImportWizardModal } from "@/components/company-admin/shared/ImportWizardModal";
+import {
+  addDistributorOpeningStockAction,
+  importDistributorOpeningStockAction,
+} from "./actions";
+import type { DistributorGodownStockItem, OpeningStockInput } from "@/types";
 import type { DistributorInventoryPageData } from "@/lib/distributor/inventory";
 
 interface WarehouseOption {
@@ -91,10 +98,95 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
   // 3-dot row action menu state
-  const [activeMenuKey, setActiveMenuKey] = useState<string | null>(null);
+  const [activeMenu, setActiveMenu] = useState<{
+    key: string;
+    item: DistributorInventoryPageData["stockItems"][number];
+    top: number;
+    left: number;
+  } | null>(null);
   const [ledgerItem, setLedgerItem] =
     useState<DistributorGodownStockItem | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [isAddOpeningStockModalOpen, setIsAddOpeningStockModalOpen] =
+    useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isSubmittingOpening, setIsSubmittingOpening] = useState(false);
+
+  const handleRecordOpeningStock = async (
+    data: OpeningStockInput
+  ): Promise<boolean> => {
+    setIsSubmittingOpening(true);
+    try {
+      const res = await addDistributorOpeningStockAction({
+        variantId: data.variantId,
+        warehouseId: data.locationId,
+        cases: data.cases,
+        quantityBase: data.quantityBase,
+        reorderLevelCases: data.reorderLevelCases ?? null,
+        batchCode: data.batchCode || null,
+        mfgDate: data.mfgDate || null,
+        expiryDate: data.expiryDate || null,
+        referenceNo: data.referenceNo || null,
+        remarks: data.remarks || null,
+      });
+
+      if (!res.ok) {
+        setToastState({
+          type: "error",
+          message: res.error || "Unable to record opening stock.",
+        });
+        return false;
+      }
+
+      setToastState({
+        type: "success",
+        message: `Credited ${data.cases} Cases (${data.quantityBase.toLocaleString()} units) of ${data.variantName} to ${data.locationName}.`,
+      });
+      router.refresh();
+      return true;
+    } finally {
+      setIsSubmittingOpening(false);
+    }
+  };
+
+  const handleImportInventory = async (
+    rows: OpeningStockInput[],
+    filename: string
+  ) => {
+    const res = await importDistributorOpeningStockAction(
+      rows.map((r) => ({
+        variantId: r.variantId,
+        warehouseId: r.locationId,
+        cases: r.cases,
+        quantityBase: r.quantityBase,
+        batchCode: r.batchCode || null,
+        mfgDate: r.mfgDate || null,
+        expiryDate: r.expiryDate || null,
+        referenceNo: r.referenceNo || null,
+        remarks: r.remarks || null,
+      }))
+    );
+
+    if (!res.ok) {
+      setToastState({
+        type: "error",
+        message: res.error || `Failed to import opening stock from "${filename}".`,
+      });
+      return;
+    }
+
+    const totalCases = rows.reduce((sum, r) => sum + r.cases, 0);
+    setToastState({
+      type: "success",
+      message: `Imported ${res.data?.importedCount ?? rows.length} opening stock ${
+        rows.length === 1 ? "line" : "lines"
+      } (${totalCases.toLocaleString()} cases) from "${filename}".`,
+    });
+    router.refresh();
+  };
 
   // Close combobox when clicking outside
   useEffect(() => {
@@ -209,16 +301,30 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
   return (
     <div className="space-y-5">
       {/* Toast Feedback */}
-      {toastMessage && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-xs flex items-center justify-between shadow-xs animate-in fade-in slide-in-from-top-2">
+      {toastState && (
+        <div
+          className={`px-4 py-3 rounded-lg text-xs flex items-center justify-between shadow-xs animate-in fade-in slide-in-from-top-2 border ${
+            toastState.type === "error"
+              ? "bg-rose-50 border-rose-200 text-rose-800"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span className="font-medium">{toastMessage}</span>
+            {toastState.type === "error" ? (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            )}
+            <span className="font-medium">{toastState.message}</span>
           </div>
           <button
             type="button"
-            onClick={() => setToastMessage(null)}
-            className="text-emerald-600 hover:text-emerald-800 p-0.5 rounded"
+            onClick={() => setToastState(null)}
+            className={`p-0.5 rounded ${
+              toastState.type === "error"
+                ? "text-rose-600 hover:text-rose-800"
+                : "text-emerald-600 hover:text-emerald-800"
+            }`}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -236,15 +342,27 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
           </p>
         </div>
 
-        <Link href="/distributor/orders">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
           <Button
+            type="button"
+            variant="outline"
             size="sm"
-            className="bg-slate-900 hover:bg-slate-800 text-white shadow-xs text-xs self-start sm:self-auto cursor-pointer"
+            onClick={() => setIsImportModalOpen(true)}
+            className="text-xs bg-white border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
-            <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
-            Place Order to Company
+            <Upload className="w-3.5 h-3.5 mr-1.5" />
+            Import CSV
           </Button>
-        </Link>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setIsAddOpeningStockModalOpen(true)}
+            className="bg-slate-900 hover:bg-slate-800 text-white shadow-xs text-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" />
+            Add Opening Stock
+          </Button>
+        </div>
       </div>
 
       {/* 4 Compact Bento KPI Cards (Always reflects totals across ALL warehouses) */}
@@ -502,10 +620,18 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
                   const rowKey = `${item.variantId}-${
                     item.warehouseId || item.batchCode
                   }`;
-                  const isMenuOpen = activeMenuKey === rowKey;
+                  const isMenuOpen = activeMenu?.key === rowKey;
+                  const tracksBatch =
+                    item.tracksBatch ?? item.batchCode !== "UNBATCHED";
+                  const tracksExpiry =
+                    item.tracksExpiry ?? Boolean(item.expiryDate);
                   const expiringSoon =
-                    item.cases > 0 && isExpiringWithin90Days(item.expiryDate);
-                  const batchCount = item.batchCount ?? 1;
+                    tracksExpiry &&
+                    item.cases > 0 &&
+                    Boolean(item.expiryDate) &&
+                    isExpiringWithin90Days(item.expiryDate);
+                  const batchCount =
+                    item.batchCount ?? (tracksBatch ? 1 : 0);
                   const stockValue = item.cases * (item.ratePerCase || 0);
 
                   return (
@@ -558,29 +684,27 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
                           NPR {stockValue.toLocaleString("en-IN")}
                         </div>
                         <div className="text-[11px] text-slate-400 font-mono tabular-nums">
-                          @ Rs {(item.ratePerCase || 0).toLocaleString("en-IN")}
-                          /case
+                          @ Rs {(item.ratePerCase || 0).toLocaleString("en-IN")}/
+                          {item.caseUnitName.toLowerCase()}
                         </div>
                       </td>
 
-                      {/* 6. Active Batch (Nearest Expiry + Batch Count) */}
+                      {/* 6. Active Batch (Batch Count) */}
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span
-                          className={
-                            expiringSoon
-                              ? "text-rose-600 font-semibold"
-                              : "text-slate-700 font-medium"
-                          }
-                        >
-                          Exp: {formatExpiryMonthYear(item.expiryDate)} (
-                          {batchCount}{" "}
-                          {batchCount === 1 ? "Batch" : "Batches"})
-                        </span>
+                        {!tracksBatch ? (
+                          <span className="text-slate-400 font-medium">
+                            Unbatched
+                          </span>
+                        ) : (
+                          <span className="text-slate-700 font-medium">
+                            {batchCount} {batchCount === 1 ? "Batch" : "Batches"}
+                          </span>
+                        )}
                       </td>
 
                       {/* 7. Reorder Level */}
                       <td className="py-3 px-4 text-slate-600 font-medium tabular-nums">
-                        {item.reorderLevelCases} Cases
+                        {item.reorderLevelCases} {item.caseUnitName}s
                       </td>
 
                       {/* 8. Stock Status Badge */}
@@ -617,57 +741,34 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
                       </td>
 
                       {/* 10. Actions (Compact 3-dot menu matching Company Panel) */}
-                      <td className="py-3 px-4 text-right relative">
+                      <td className="py-3 px-4 text-right">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setActiveMenuKey(isMenuOpen ? null : rowKey);
+                            if (isMenuOpen) {
+                              setActiveMenu(null);
+                              return;
+                            }
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const menuWidth = 192;
+                            const estimatedHeight = 88;
+                            const openUpward =
+                              rect.bottom + estimatedHeight > window.innerHeight;
+                            setActiveMenu({
+                              key: rowKey,
+                              item,
+                              top: openUpward
+                                ? Math.max(8, rect.top - estimatedHeight)
+                                : rect.bottom + 6,
+                              left: Math.max(8, rect.right - menuWidth),
+                            });
                           }}
                           className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                           aria-label={`Actions for ${item.variantName}`}
                         >
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
-
-                        {isMenuOpen && (
-                          <>
-                            <div
-                              className="fixed inset-0 z-20"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveMenuKey(null);
-                              }}
-                            />
-
-                            <div className="absolute right-4 top-10 z-30 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-left animate-in fade-in zoom-in-95 duration-100">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveMenuKey(null);
-                                  router.push("/distributor/orders");
-                                }}
-                                className="w-full px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                              >
-                                <ShoppingCart className="w-3.5 h-3.5 text-slate-400" />
-                                Reorder from Company
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveMenuKey(null);
-                                  setLedgerItem(item);
-                                }}
-                                className="w-full px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-slate-400" />
-                                View Ledger Trail
-                              </button>
-                            </div>
-                          </>
-                        )}
                       </td>
                     </tr>
                   );
@@ -677,6 +778,49 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
           </table>
         </div>
       </div>
+
+      {/* Floating Row Actions Menu (rendered outside overflow-hidden table) */}
+      {activeMenu && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={(e) => {
+              e.stopPropagation();
+              setActiveMenu(null);
+            }}
+          />
+          <div
+            style={{ top: activeMenu.top, left: activeMenu.left }}
+            className="fixed z-50 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-left animate-in fade-in zoom-in-95 duration-100"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveMenu(null);
+                router.push("/distributor/orders");
+              }}
+              className="w-full px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+            >
+              <ShoppingCart className="w-3.5 h-3.5 text-slate-400" />
+              Reorder from Company
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                const selectedItem = activeMenu.item;
+                setActiveMenu(null);
+                setLedgerItem(selectedItem);
+              }}
+              className="w-full px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-slate-400" />
+              View Ledger Trail
+            </button>
+          </div>
+        </>
+      )}
 
       {/* View Ledger Trail Modal */}
       {ledgerItem && (
@@ -752,7 +896,7 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
                           }`}
                         >
                           {isPositive ? "+" : "-"}
-                          {mvCases} Cases
+                          {mvCases} {ledgerItem.caseUnitName}s
                         </span>
                       </div>
                     );
@@ -775,6 +919,30 @@ export function InventoryClient({ initialData }: InventoryClientProps) {
           </div>
         </div>
       )}
+
+      <ImportWizardModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        type="inventory"
+        onSuccess={(count, filename) => {
+          setToastState({
+            type: "success",
+            message: `Successfully imported ${count} opening balance lines from "${filename}".`,
+          });
+        }}
+        onImportInventory={handleImportInventory}
+        skus={initialData.skus}
+        warehouses={initialData.writableWarehouses}
+      />
+
+      <AddOpeningStockModal
+        isOpen={isAddOpeningStockModalOpen}
+        onClose={() => setIsAddOpeningStockModalOpen(false)}
+        skus={initialData.skus}
+        warehouses={initialData.writableWarehouses}
+        onRecordOpeningStock={handleRecordOpeningStock}
+        isSubmitting={isSubmittingOpening}
+      />
     </div>
   );
 }

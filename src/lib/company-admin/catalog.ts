@@ -445,7 +445,7 @@ function validateProductInput(payload: ProductMutationPayload):
       brand,
       categoryId,
       tracksBatch: Boolean(payload.tracksBatch),
-      tracksExpiry: Boolean(payload.tracksExpiry),
+      tracksExpiry: Boolean(payload.tracksBatch && payload.tracksExpiry),
       status: payload.status,
     },
   };
@@ -790,6 +790,23 @@ export async function createCompanyVariant(params: {
     };
   }
 
+  const baseUnitExists = await prisma.unitOfMeasurement.findFirst({
+    where: {
+      organizationId: params.organizationId,
+      symbol: validated.data.baseUnit,
+      isActive: true,
+    },
+    select: { id: true },
+  });
+
+  if (!baseUnitExists) {
+    return {
+      ok: false,
+      error:
+        "Select a Base Unit from your Units of Measurement list. Add or activate the unit first if it is missing.",
+    };
+  }
+
   const created = await prisma.$transaction(async (tx) => {
     const variant = await tx.productVariant.create({
       data: {
@@ -863,6 +880,25 @@ export async function updateCompanyVariant(params: {
     productId: existing.productId,
   });
   if (!validated.ok) return { ok: false, error: validated.error };
+
+  if (validated.data.baseUnit !== existing.baseUnit) {
+    const baseUnitExists = await prisma.unitOfMeasurement.findFirst({
+      where: {
+        organizationId: params.organizationId,
+        symbol: validated.data.baseUnit,
+        isActive: true,
+      },
+      select: { id: true },
+    });
+
+    if (!baseUnitExists) {
+      return {
+        ok: false,
+        error:
+          "Select a Base Unit from your Units of Measurement list. Add or activate the unit first if it is missing.",
+      };
+    }
+  }
 
   if (validated.data.skuCode !== existing.skuCode) {
     const duplicateSku = await prisma.productVariant.findUnique({

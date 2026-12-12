@@ -87,7 +87,7 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
       {
         id: "row-1",
         variantId: initialVariantId,
-        batchId: batches[0]?.batchId || "",
+        batchId: batches.length > 1 ? "FEFO" : batches[0]?.batchId || "",
         cases: 1,
       },
     ];
@@ -182,7 +182,7 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
       {
         id: `row-${Date.now()}`,
         variantId: firstVariantId,
-        batchId: batches[0]?.batchId || "",
+        batchId: batches.length > 1 ? "FEFO" : batches[0]?.batchId || "",
         cases: 1,
       },
     ]);
@@ -198,7 +198,11 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
     setLines((prev) =>
       prev.map((r) =>
         r.id === rowId
-          ? { ...r, variantId, batchId: batches[0]?.batchId || "" }
+          ? {
+              ...r,
+              variantId,
+              batchId: batches.length > 1 ? "FEFO" : batches[0]?.batchId || "",
+            }
           : r
       )
     );
@@ -225,14 +229,24 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
         fromLocationId && row.variantId
           ? getBatches(fromLocationId, row.variantId)
           : [];
-      const selectedBatch =
-        batches.find((b) => (b.batchId || "") === row.batchId) || batches[0];
-      const availableCases = selectedBatch?.availableCases ?? 0;
+      const isFefo = row.batchId === "FEFO";
+      const totalAvailableCases = batches.reduce(
+        (sum, b) => sum + b.availableCases,
+        0
+      );
+      const selectedBatch = isFefo
+        ? undefined
+        : batches.find((b) => (b.batchId || "") === row.batchId) || batches[0];
+      const availableCases = isFefo
+        ? totalAvailableCases
+        : selectedBatch?.availableCases ?? 0;
       const exceedsStock = row.cases > availableCases;
       const invalidQty = row.cases <= 0;
       return {
         rowId: row.id,
         batches,
+        isFefo,
+        totalAvailableCases,
         selectedBatch,
         availableCases,
         exceedsStock,
@@ -254,12 +268,14 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
           ? getBatches(fromLocationId, row.variantId)
           : [];
       const batch =
-        batches.find((b) => (b.batchId || "") === row.batchId) || batches[0];
+        row.batchId === "FEFO"
+          ? undefined
+          : batches.find((b) => (b.batchId || "") === row.batchId) || batches[0];
       return {
         variantId: row.variantId,
         skuCode: variant?.skuCode || "",
         description: variant?.variantName || "Unknown SKU",
-        batchCode: batch?.batchCode || "—",
+        batchCode: row.batchId === "FEFO" ? "FEFO" : batch?.batchCode || "—",
         cases: Number(row.cases) || 0,
         uom: `${caseUnit}s`,
       };
@@ -317,7 +333,9 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
     const payloadLines = lines.map((row, idx) => {
       const validation = rowValidations[idx];
       const effectiveBatchId =
-        row.batchId || validation?.selectedBatch?.batchId || null;
+        row.batchId === "FEFO"
+          ? null
+          : row.batchId || validation?.selectedBatch?.batchId || null;
       return {
         variantId: row.variantId,
         batchId: effectiveBatchId || null,
@@ -677,14 +695,21 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
                             {validation.batches.length === 0 ? (
                               <option value="">No Stock</option>
                             ) : (
-                              validation.batches.map((b) => (
-                                <option
-                                  key={b.batchId || "unbatched"}
-                                  value={b.batchId || ""}
-                                >
-                                  {b.batchCode}
-                                </option>
-                              ))
+                              <>
+                                {validation.batches.length > 1 && (
+                                  <option value="FEFO">
+                                    FEFO Auto ({validation.totalAvailableCases} Cs)
+                                  </option>
+                                )}
+                                {validation.batches.map((b) => (
+                                  <option
+                                    key={b.batchId || "unbatched"}
+                                    value={b.batchId || ""}
+                                  >
+                                    {b.batchCode}
+                                  </option>
+                                ))}
+                              </>
                             )}
                           </select>
                         </td>

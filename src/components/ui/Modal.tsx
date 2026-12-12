@@ -10,7 +10,7 @@ export interface ModalProps {
   title: React.ReactNode;
   description?: string;
   children: React.ReactNode;
-  maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl";
+  maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
 }
 
 export function Modal({
@@ -45,6 +45,8 @@ export function Modal({
     lg: "max-w-lg",
     xl: "max-w-xl",
     "2xl": "max-w-2xl",
+    "3xl": "max-w-3xl",
+    "4xl": "max-w-4xl",
   };
 
   return (
@@ -58,12 +60,12 @@ export function Modal({
       {/* Modal Dialog Box */}
       <div
         className={cn(
-          "relative bg-white rounded-2xl border border-gray-200 shadow-xl w-full z-10 overflow-hidden transform transition-all animate-in zoom-in-95 duration-200",
+          "relative bg-white rounded-2xl border border-gray-200 shadow-xl w-full max-h-[90vh] flex flex-col z-10 overflow-hidden transform transition-all animate-in zoom-in-95 duration-200",
           maxWidthStyles[maxWidth]
         )}
       >
         {/* Header */}
-        <div className="flex items-start justify-between p-5 border-b border-gray-100 bg-gray-50/50">
+        <div className="flex items-start justify-between p-5 border-b border-gray-100 bg-gray-50/50 shrink-0">
           <div>
             <h3 className="text-base font-bold text-gray-900">{title}</h3>
             {description && (
@@ -80,7 +82,7 @@ export function Modal({
         </div>
 
         {/* Content Body */}
-        <div className="p-5">{children}</div>
+        <div className="p-5 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

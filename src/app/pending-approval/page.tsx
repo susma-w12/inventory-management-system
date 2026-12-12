@@ -8,8 +8,6 @@ import { getAuthContext } from "@/lib/auth/session";
 import { getDashboardPathForRole } from "@/lib/auth/roles";
 import { prisma } from "@/lib/prisma";
 
-export const dynamic = "force-dynamic";
-
 export default async function PendingApprovalPage() {
   const ctx = await getAuthContext();
 

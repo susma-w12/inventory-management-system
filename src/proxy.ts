@@ -64,12 +64,16 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Refresh session if expired - required for Server Components
+  // Cheap optimistic check: read the session from cookies only.
+  // This also refreshes the session cookie when the access token has expired.
+  // The authoritative check runs once per request in the portal layouts
+  // (getAuthContext -> supabase.auth.getUser()). Calling getUser() here too
+  // added a second network round trip to every page change.
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
 
-  if (!user && isProtectedRoute) {
+  if (!session?.user && isProtectedRoute) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);

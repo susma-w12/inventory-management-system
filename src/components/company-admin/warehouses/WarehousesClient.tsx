@@ -4,6 +4,14 @@ import React, { useState } from "react";
 import { Warehouse, Plus, Search, FileSpreadsheet } from "lucide-react";
 import { WarehouseTable } from "@/components/company-admin/warehouses/WarehouseTable";
 import { AddWarehouseModal } from "@/components/company-admin/warehouses/AddWarehouseModal";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ToastContainer, ToastMessage } from "@/components/ui/Toast";
 import {
   createWarehouseAction,
@@ -45,6 +53,8 @@ export function WarehousesClient({ initialWarehouses }: WarehousesClientProps) {
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingWarehouse, setEditingWarehouse] =
+    useState<CompanyWarehouseItem | null>(null);
+  const [confirmDeactivateWarehouse, setConfirmDeactivateWarehouse] =
     useState<CompanyWarehouseItem | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -153,6 +163,45 @@ export function WarehousesClient({ initialWarehouses }: WarehousesClientProps) {
     return res;
   };
 
+  const executeStatusToggle = async (
+    warehouse: CompanyWarehouseItem,
+    nextStatus: "ACTIVE" | "INACTIVE"
+  ) => {
+    setTogglingId(warehouse.id);
+
+    try {
+      const res = await toggleWarehouseStatusAction(warehouse.id, nextStatus);
+      if (!res.ok || !res.data) {
+        addToast({
+          type: "error",
+          title: "Status Update Failed",
+          description: res.error || "Unable to update warehouse status.",
+        });
+        return;
+      }
+
+      const updated = res.data;
+      setWarehouses((prev) =>
+        prev.map((w) => (w.id === updated.id ? updated : w))
+      );
+      setConfirmDeactivateWarehouse((prev) =>
+        prev?.id === updated.id ? null : prev
+      );
+      addToast({
+        type: "success",
+        title:
+          nextStatus === "ACTIVE"
+            ? "Warehouse Activated"
+            : "Warehouse Deactivated",
+        description: `"${updated.name}" is now ${
+          nextStatus === "ACTIVE" ? "Active" : "Inactive"
+        }.`,
+      });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   const handleToggleStatus = async (warehouse: CompanyWarehouseItem) => {
     if (
       warehouse.isReadOnly ||
@@ -172,36 +221,12 @@ export function WarehousesClient({ initialWarehouses }: WarehousesClientProps) {
     }
 
     const nextStatus = warehouse.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-    setTogglingId(warehouse.id);
-
-    try {
-      const res = await toggleWarehouseStatusAction(warehouse.id, nextStatus);
-      if (!res.ok || !res.data) {
-        addToast({
-          type: "error",
-          title: "Status Update Failed",
-          description: res.error || "Unable to update warehouse status.",
-        });
-        return;
-      }
-
-      const updated = res.data;
-      setWarehouses((prev) =>
-        prev.map((w) => (w.id === updated.id ? updated : w))
-      );
-      addToast({
-        type: "success",
-        title:
-          nextStatus === "ACTIVE"
-            ? "Warehouse Activated"
-            : "Warehouse Deactivated",
-        description: `"${updated.name}" is now ${
-          nextStatus === "ACTIVE" ? "Active" : "Inactive"
-        }.`,
-      });
-    } finally {
-      setTogglingId(null);
+    if (nextStatus === "INACTIVE") {
+      setConfirmDeactivateWarehouse(warehouse);
+      return;
     }
+
+    await executeStatusToggle(warehouse, nextStatus);
   };
 
   const handleExportCSV = () => {
@@ -391,7 +416,64 @@ export function WarehousesClient({ initialWarehouses }: WarehousesClientProps) {
         initialWarehouse={editingWarehouse}
       />
 
-      {/* 6. TOAST CONTAINER */}
+      {/* 6. DEACTIVATE CONFIRMATION DIALOG */}
+      <Dialog
+        open={Boolean(confirmDeactivateWarehouse)}
+        onOpenChange={(open) => {
+          if (!open && togglingId !== confirmDeactivateWarehouse?.id) {
+            setConfirmDeactivateWarehouse(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle className="text-slate-900">
+              Deactivate Warehouse?
+            </DialogTitle>
+            <DialogDescription className="text-slate-600 text-xs leading-relaxed pt-1">
+              Are you sure you want to deactivate{" "}
+              <span className="font-semibold text-slate-800">
+                {confirmDeactivateWarehouse?.name}
+              </span>{" "}
+              ({confirmDeactivateWarehouse?.code})? Deactivation requires zero
+              on-hand/reserved stock and no pending or in-transit transfers.
+              Inactive warehouses cannot be selected for new stock entries,
+              transfers, or dispatches.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2 pt-2">
+            <button
+              type="button"
+              disabled={togglingId === confirmDeactivateWarehouse?.id}
+              onClick={() => setConfirmDeactivateWarehouse(null)}
+              className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={
+                !confirmDeactivateWarehouse ||
+                togglingId === confirmDeactivateWarehouse.id
+              }
+              onClick={async () => {
+                if (!confirmDeactivateWarehouse) return;
+                await executeStatusToggle(
+                  confirmDeactivateWarehouse,
+                  "INACTIVE"
+                );
+              }}
+              className="px-3.5 py-2 text-xs font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition-colors disabled:opacity-50"
+            >
+              {togglingId === confirmDeactivateWarehouse?.id
+                ? "Deactivating..."
+                : "Deactivate Warehouse"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 7. TOAST CONTAINER */}
       <ToastContainer toasts={toasts} onDismiss={handleDismissToast} />
     </div>
   );

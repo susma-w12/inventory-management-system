@@ -267,6 +267,15 @@ export async function getCompanyOrdersPageData(
     });
   }
 
+  for (const list of Object.values(batchesByWarehouseVariant)) {
+    list.sort((a, b) => {
+      if (!a.expiryDate && !b.expiryDate) return 0;
+      if (!a.expiryDate) return 1;
+      if (!b.expiryDate) return -1;
+      return a.expiryDate.localeCompare(b.expiryDate);
+    });
+  }
+
   const sourceWarehouses: TransferWarehouseOption[] = sourceWhRows.map((w) => ({
     id: w.id,
     code: w.code,
@@ -588,6 +597,7 @@ export async function createOrderLinkedDispatch(
     notes?: string;
     lines: Array<{
       variantId: string;
+      purchaseOrderLineId?: string;
       batchId?: string | null;
       caseQty: number;
     }>;

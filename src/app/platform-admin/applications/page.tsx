@@ -5,8 +5,6 @@ import {
   SerializedApplication,
 } from "@/components/platform-admin/ApplicationsReviewClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function PlatformAdminApplicationsPage({
   searchParams,
 }: {

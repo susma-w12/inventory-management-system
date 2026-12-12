@@ -4,8 +4,6 @@ import { listCompanyDistributors } from "@/lib/company-admin/distributors";
 import { listCompanyDistributorInvitations } from "@/lib/company-admin/invitations";
 import { DistributorsClient } from "@/components/company-admin/distributors/DistributorsClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorsPage() {
   const user = await requireAuth(["COMPANY_ADMIN"]);
 

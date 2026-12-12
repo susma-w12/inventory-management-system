@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { revalidateTag, unstable_cache } from "next/cache";
 import type { NextRequest } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -96,7 +98,12 @@ export async function createSignedLogoUrl(
   }
 }
 
-export async function getCompanyOperationalSettings(
+// Settings reads are cached for a short time and shared between the layout,
+// the page and the server actions of one request (React cache) and between
+// requests (Next.js data cache). Every settings update calls revalidateTag.
+export const COMPANY_SETTINGS_CACHE_TAG = "company-settings";
+
+async function loadCompanyOperationalSettings(
   organizationId: string
 ): Promise<CompanyOperationalSettings> {
   const row = await prisma.organizationSettings.findUnique({
@@ -145,6 +152,17 @@ export async function getCompanyOperationalSettings(
     purchaseOrderPrefix: row.purchaseOrderPrefix,
   };
 }
+
+const readCompanyOperationalSettings = unstable_cache(
+  loadCompanyOperationalSettings,
+  ["company-operational-settings"],
+  { revalidate: 300, tags: [COMPANY_SETTINGS_CACHE_TAG] }
+);
+
+export const getCompanyOperationalSettings = cache(
+  (organizationId: string): Promise<CompanyOperationalSettings> =>
+    readCompanyOperationalSettings(organizationId)
+);
 
 export async function getCompanySettingsForOrg(
   organizationId: string
@@ -447,6 +465,10 @@ export async function updateCompanySettingsSection(params: {
       },
       req,
     });
+  }
+
+  if (changedFields.length > 0) {
+    revalidateTag(COMPANY_SETTINGS_CACHE_TAG, "max");
   }
 
   const data = await getCompanySettingsForOrg(organizationId);

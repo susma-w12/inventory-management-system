@@ -2,8 +2,6 @@ import { RetailerOrdersClient } from "@/components/distributor/retailer-orders/R
 import { listDistributorRetailerOrders } from "@/lib/distributor/retailer-orders";
 import { requireDistributorAdminContext } from "@/lib/distributor/warehouses";
 
-export const dynamic = "force-dynamic";
-
 export default async function RetailerOrdersPage() {
   const auth = await requireDistributorAdminContext();
 

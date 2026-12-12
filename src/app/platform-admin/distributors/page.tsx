@@ -5,8 +5,6 @@ import {
   SerializedDistributor,
 } from "@/components/platform-admin/DistributorsClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function PlatformAdminDistributorsPage() {
   const [distributors, companies] = await Promise.all([
     prisma.organization.findMany({

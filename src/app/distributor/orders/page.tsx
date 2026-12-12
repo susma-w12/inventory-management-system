@@ -2,8 +2,6 @@ import { requireDistributorEcosystemContext } from "@/lib/distributor/context";
 import { getDistributorOrdersPageData } from "@/lib/distributor/orders";
 import { OrdersClient } from "./OrdersClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorOrdersPage() {
   const ctx = await requireDistributorEcosystemContext();
 

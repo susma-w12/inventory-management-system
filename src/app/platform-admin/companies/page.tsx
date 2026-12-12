@@ -5,8 +5,6 @@ import {
   SerializedCompany,
 } from "@/components/platform-admin/CompaniesClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function PlatformAdminCompaniesPage() {
   const companies = await prisma.organization.findMany({
     where: { type: "COMPANY" },

@@ -20,7 +20,10 @@ import {
 } from "@/app/company-admin/orders/actions";
 import { OrdersTable } from "@/components/company-admin/orders/OrdersTable";
 import { OrderDetailsSheet } from "@/components/company-admin/orders/OrderDetailsSheet";
-import { CreateOrderDispatchModal } from "@/components/company-admin/orders/CreateOrderDispatchModal";
+import {
+  CreateOrderDispatchModal,
+  type CreateOrderDispatchPayload,
+} from "@/components/company-admin/orders/CreateOrderDispatchModal";
 import { RejectOrderModal } from "@/components/company-admin/orders/RejectOrderModal";
 import { ToastContainer, ToastMessage } from "@/components/ui/Toast";
 import { formatNepalDate } from "@/lib/utils";
@@ -278,25 +281,22 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
     router.refresh();
   };
 
-  const handleConfirmCreateDispatch = async (data: {
-    orderId: string;
-    fromLocationId: string;
-    toLocationId: string;
-    referenceNo: string;
-    lines: {
-      variantId: string;
-      batchId: string | null;
-      caseQty: number;
-    }[];
-  }) => {
+  const handleConfirmCreateDispatch = async (
+    data: CreateOrderDispatchPayload
+  ) => {
     setDispatchError(null);
     setIsSubmittingDispatch(true);
 
     const res = await createOrderDispatchAction({
       orderId: data.orderId,
-      fromWarehouseId: data.fromLocationId,
-      toWarehouseId: data.toLocationId,
-      challanNumber: data.referenceNo,
+      fromWarehouseId: data.fromWarehouseId,
+      toWarehouseId: data.toWarehouseId,
+      challanNumber: data.challanNumber,
+      dispatchDate: data.dispatchDate,
+      vehicleNo: data.vehicleNo,
+      driverName: data.driverName,
+      driverPhone: data.driverPhone,
+      notes: data.notes,
       lines: data.lines,
     });
 

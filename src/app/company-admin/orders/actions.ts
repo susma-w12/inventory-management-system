@@ -71,6 +71,7 @@ export async function createOrderDispatchAction(input: {
   notes?: string;
   lines: Array<{
     variantId: string;
+    purchaseOrderLineId?: string;
     batchId?: string | null;
     caseQty: number;
   }>;

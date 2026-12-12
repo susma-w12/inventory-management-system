@@ -180,7 +180,11 @@ export function AddProductModal({
             <input
               type="checkbox"
               checked={tracksBatch}
-              onChange={(e) => setTracksBatch(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setTracksBatch(checked);
+                if (!checked) setTracksExpiry(false);
+              }}
               className="rounded border-slate-300 text-[#162B4C] focus:ring-[#162B4C] h-4 w-4"
             />
             <div>
@@ -188,25 +192,31 @@ export function AddProductModal({
                 Enable Batch Tracking
               </span>
               <span className="text-[11px] text-slate-400 block font-normal">
-                Enforces batch code assignment when dispatching highway
-                consignments
+                Enforces batch code assignment when receiving or adjusting stock
               </span>
             </div>
           </label>
 
-          <label className="flex items-center gap-2.5 cursor-pointer text-slate-800 hover:text-slate-900">
+          <label
+            className={`flex items-center gap-2.5 text-slate-800 ${
+              tracksBatch ? "cursor-pointer hover:text-slate-900" : "opacity-50 cursor-not-allowed"
+            }`}
+          >
             <input
               type="checkbox"
-              checked={tracksExpiry}
+              checked={tracksBatch && tracksExpiry}
+              disabled={!tracksBatch}
               onChange={(e) => setTracksExpiry(e.target.checked)}
-              className="rounded border-slate-300 text-[#162B4C] focus:ring-[#162B4C] h-4 w-4"
+              className="rounded border-slate-300 text-[#162B4C] focus:ring-[#162B4C] h-4 w-4 disabled:cursor-not-allowed"
             />
             <div>
               <span className="font-medium block text-xs">
                 Enable Expiry Tracking (FEFO)
               </span>
               <span className="text-[11px] text-slate-400 block font-normal">
-                Enforces first-expiry-first-out stock rotation and expiry alerts
+                {tracksBatch
+                  ? "Enforces first-expiry-first-out stock rotation and expiry alerts"
+                  : "Requires batch tracking to be enabled first"}
               </span>
             </div>
           </label>

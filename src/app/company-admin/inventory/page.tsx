@@ -5,8 +5,6 @@ import {
 } from "@/lib/company-admin/inventory";
 import { InventoryClient } from "@/components/company-admin/inventory/InventoryClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function InventoryLedgerPage() {
   const auth = await requireCompanyAdminContext();
   if (!auth.ok) {

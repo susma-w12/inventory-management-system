@@ -2,8 +2,6 @@ import { requireDistributorEcosystemContext } from "@/lib/distributor/context";
 import { getDistributorInventoryPageData } from "@/lib/distributor/inventory";
 import { InventoryClient } from "./InventoryClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorInventoryPage() {
   const ctx = await requireDistributorEcosystemContext();
 

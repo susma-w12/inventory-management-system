@@ -2,8 +2,6 @@ import { TransfersSettingsSection } from "@/components/company-admin/settings/Tr
 import { getCompanySettingsForOrg } from "@/lib/company-admin/settings";
 import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 
-export const dynamic = "force-dynamic";
-
 export default async function CompanyTransfersSettingsPage() {
   const auth = await requireCompanyAdminContext();
   if (!auth.ok) {

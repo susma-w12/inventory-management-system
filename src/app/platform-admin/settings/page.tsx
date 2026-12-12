@@ -5,8 +5,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getApplicationsBucket } from "@/lib/security/application-storage";
 import { SettingsClient } from "@/components/platform-admin/SettingsClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function PlatformAdminSettingsPage() {
   const authUser = await requireAuth(["PLATFORM_ADMIN"]);
   const bucketName = getApplicationsBucket();

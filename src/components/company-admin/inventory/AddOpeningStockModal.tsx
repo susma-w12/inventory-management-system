@@ -31,11 +31,11 @@ export function AddOpeningStockModal({
   const [selectedLocationId, setSelectedLocationId] = useState<string>(
     warehouses[0]?.id || ""
   );
-  const [includeBatch, setIncludeBatch] = useState<boolean>(true);
   const [batchCode, setBatchCode] = useState<string>("");
-  const [mfgDate, setMfgDate] = useState<string>("2026-10-01");
-  const [expiryDate, setExpiryDate] = useState<string>("2027-10-01");
+  const [mfgDate, setMfgDate] = useState<string>("");
+  const [expiryDate, setExpiryDate] = useState<string>("");
   const [cases, setCases] = useState<string>("50");
+  const [reorderLevelCases, setReorderLevelCases] = useState<string>("10");
   const [referenceNo, setReferenceNo] = useState<string>("OP-BAL-01");
   const [remarks, setRemarks] = useState<string>(
     "Physical opening stock reconciliation"
@@ -49,7 +49,13 @@ export function AddOpeningStockModal({
   const currentLocation =
     warehouses.find((l) => l.id === selectedLocationId) || warehouses[0];
 
+  // Batch and expiry rules come from the product master.
+  const tracksBatch = currentSku?.tracksBatch ?? false;
+  const tracksExpiry = currentSku?.tracksExpiry ?? false;
+
   const parsedCases = parseInt(cases, 10) || 0;
+  const parsedReorderLevel =
+    reorderLevelCases.trim() === "" ? null : parseInt(reorderLevelCases, 10);
   const calculatedBaseUnits = parsedCases * (currentSku?.caseFactor || 24);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -61,15 +67,31 @@ export function AddOpeningStockModal({
       return;
     }
     if (!currentLocation) {
-      setError("Please select a company warehouse location.");
+      setError("Please select a warehouse location.");
       return;
     }
-    if (includeBatch && !batchCode.trim()) {
-      setError("Please provide a batch or lot code, or uncheck batch tracking.");
+    if (tracksBatch && !batchCode.trim()) {
+      setError("This product tracks batches. Please enter a batch or lot code.");
+      return;
+    }
+    if (tracksBatch && tracksExpiry && !expiryDate) {
+      setError("This product tracks expiry. Please select an expiry date.");
+      return;
+    }
+    if (tracksBatch && mfgDate && expiryDate && expiryDate < mfgDate) {
+      setError("Expiry date cannot be earlier than the manufacturing date.");
       return;
     }
     if (parsedCases <= 0) {
-      setError("Please enter a valid opening quantity (at least 1 case).");
+      const unitLabel = (currentSku?.caseUnitName || "case").toLowerCase();
+      setError(`Please enter a valid opening quantity (at least 1 ${unitLabel}).`);
+      return;
+    }
+    if (
+      parsedReorderLevel !== null &&
+      (Number.isNaN(parsedReorderLevel) || parsedReorderLevel < 0)
+    ) {
+      setError("Reorder level must be zero or greater.");
       return;
     }
 
@@ -79,11 +101,12 @@ export function AddOpeningStockModal({
       variantName: currentSku.variantName,
       locationId: currentLocation.id,
       locationName: currentLocation.name,
-      batchCode: includeBatch ? batchCode.trim().toUpperCase() : "",
-      mfgDate: includeBatch ? mfgDate : "",
-      expiryDate: includeBatch ? expiryDate : "",
+      batchCode: tracksBatch ? batchCode.trim().toUpperCase() : "",
+      mfgDate: tracksBatch ? mfgDate : "",
+      expiryDate: tracksBatch && tracksExpiry ? expiryDate : "",
       cases: parsedCases,
       quantityBase: calculatedBaseUnits,
+      reorderLevelCases: parsedReorderLevel,
       referenceNo: referenceNo.trim() || "OP-BAL-01",
       remarks: remarks.trim(),
     });
@@ -197,25 +220,22 @@ export function AddOpeningStockModal({
             </div>
           </div>
 
-          {/* Optional Batch Toggle */}
-          <div className="flex items-center justify-between pt-1">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeBatch}
-                onChange={(e) => setIncludeBatch(e.target.checked)}
-                className="rounded border-slate-300 text-[#162B4C] focus:ring-[#162B4C]"
-              />
-              Include Batch / Expiry Details
-            </label>
-            <span className="text-[11px] text-slate-400">
-              {includeBatch ? "Tracked by lot & expiry" : "Unbatched balance"}
-            </span>
-          </div>
+          {/* Batch and expiry rules come from the product master */}
+          {!tracksBatch && (
+            <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-600">
+              This product does not track batches. Stock is recorded without a
+              batch or expiry date.
+            </div>
+          )}
 
-          {/* Batch Code, Mfg Date, Expiry Date */}
-          {includeBatch && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {tracksBatch && (
+            <div
+              className={
+                tracksExpiry
+                  ? "grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  : "grid grid-cols-2 gap-3"
+              }
+            >
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Batch / Lot Code *
@@ -228,7 +248,7 @@ export function AddOpeningStockModal({
                     value={batchCode}
                     onChange={(e) => setBatchCode(e.target.value)}
                     className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C] font-mono"
-                    required={includeBatch}
+                    required
                   />
                 </div>
               </div>
@@ -245,26 +265,28 @@ export function AddOpeningStockModal({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Expiry Date *
-                </label>
-                <input
-                  type="date"
-                  value={expiryDate}
-                  onChange={(e) => setExpiryDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
-                  required={includeBatch}
-                />
-              </div>
+              {tracksExpiry && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Expiry Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={expiryDate}
+                    onChange={(e) => setExpiryDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                    required
+                  />
+                </div>
+              )}
             </div>
           )}
 
-          {/* Quantity (Cases & Base Units) */}
-          <div className="grid grid-cols-2 gap-4">
+          {/* Quantity (Cases, Base Units & Reorder Level) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Opening Stock (Cases) *
+                Opening Stock ({currentSku?.caseUnitName || "Cases"}) *
               </label>
               <input
                 type="number"
@@ -287,6 +309,20 @@ export function AddOpeningStockModal({
                   {currentSku?.baseUnit || "unit"}s
                 </span>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Reorder Level ({currentSku?.caseUnitName || "Cases"})
+              </label>
+              <input
+                type="number"
+                min="0"
+                placeholder="10"
+                value={reorderLevelCases}
+                onChange={(e) => setReorderLevelCases(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C] font-medium text-slate-900"
+              />
             </div>
           </div>
 

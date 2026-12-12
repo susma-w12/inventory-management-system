@@ -5,6 +5,8 @@ import { Layers, Search, Plus } from "lucide-react";
 import { ProductTable } from "@/components/company-admin/catalog/ProductTable";
 import { VariantSheet } from "@/components/company-admin/catalog/VariantSheet";
 import { CategoryTable } from "@/components/company-admin/catalog/CategoryTable";
+import { UnitsTable } from "@/components/company-admin/catalog/UnitsTable";
+import { AddUnitModal } from "@/components/company-admin/catalog/AddUnitModal";
 import { AddCategoryModal } from "@/components/company-admin/catalog/AddCategoryModal";
 import { AddProductModal } from "@/components/company-admin/catalog/AddProductModal";
 import { AddVariantModal } from "@/components/company-admin/catalog/AddVariantModal";
@@ -12,11 +14,14 @@ import { ToastContainer, ToastMessage } from "@/components/ui/Toast";
 import {
   createCategoryAction,
   createProductAction,
+  createUnitAction,
   createVariantAction,
   toggleProductStatusAction,
+  toggleUnitStatusAction,
   toggleVariantStatusAction,
   updateCategoryAction,
   updateProductAction,
+  updateUnitAction,
   updateVariantAction,
 } from "@/app/company-admin/catalog/actions";
 import type {
@@ -28,23 +33,31 @@ import type {
   ProductMutationPayload,
   VariantMutationPayload,
 } from "@/lib/company-admin/catalog";
+import type {
+  CatalogUnitItem,
+  UnitActionResult,
+  UnitMutationPayload,
+} from "@/lib/company-admin/unit-types";
 
 interface CatalogClientProps {
   initialCategories: CatalogCategoryItem[];
   initialProducts: CatalogProductItem[];
+  initialUnits: CatalogUnitItem[];
 }
 
 export function CatalogClient({
   initialCategories,
   initialProducts,
+  initialUnits,
 }: CatalogClientProps) {
-  const [activeTab, setActiveTab] = useState<"products" | "categories">(
-    "products"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "products" | "categories" | "units"
+  >("products");
   const [products, setProducts] =
     useState<CatalogProductItem[]>(initialProducts);
   const [categories, setCategories] =
     useState<CatalogCategoryItem[]>(initialCategories);
+  const [units, setUnits] = useState<CatalogUnitItem[]>(initialUnits);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("all");
@@ -66,6 +79,10 @@ export function CatalogClient({
   const [editingCategory, setEditingCategory] =
     useState<CatalogCategoryItem | null>(null);
 
+  const [isAddUnitOpen, setIsAddUnitOpen] = useState(false);
+  const [editingUnit, setEditingUnit] = useState<CatalogUnitItem | null>(null);
+  const [togglingUnitId, setTogglingUnitId] = useState<string | null>(null);
+
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [togglingProductId, setTogglingProductId] = useState<string | null>(
     null
@@ -82,6 +99,10 @@ export function CatalogClient({
   useEffect(() => {
     setCategories(initialCategories);
   }, [initialCategories]);
+
+  useEffect(() => {
+    setUnits(initialUnits);
+  }, [initialUnits]);
 
   const selectedProduct =
     products.find((p) => p.id === selectedProductId) || null;
@@ -346,6 +367,76 @@ export function CatalogClient({
     setIsAddCategoryOpen(true);
   };
 
+  const handleSaveUnit = async (
+    payload: UnitMutationPayload,
+    editingId?: string
+  ): Promise<UnitActionResult<CatalogUnitItem>> => {
+    if (editingId) {
+      const res = await updateUnitAction(editingId, payload);
+      if (res.ok && res.data) {
+        const updated = res.data;
+        setUnits((prev) =>
+          prev.map((u) => (u.id === updated.id ? updated : u))
+        );
+        addToast({
+          type: "success",
+          title: "Unit Updated",
+          description: `Unit "${updated.name}" (${updated.symbol}) was updated.`,
+        });
+        setEditingUnit(null);
+      }
+      return res;
+    }
+
+    const res = await createUnitAction(payload);
+    if (res.ok && res.data) {
+      const created = res.data;
+      setUnits((prev) => [...prev, created]);
+      addToast({
+        type: "success",
+        title: "Unit Created",
+        description: `Unit "${created.name}" (${created.symbol}) is ready to use.`,
+      });
+    }
+    return res;
+  };
+
+  const handleEditUnit = (unit: CatalogUnitItem) => {
+    setEditingUnit(unit);
+    setIsAddUnitOpen(true);
+  };
+
+  const handleToggleUnitStatus = async (unit: CatalogUnitItem) => {
+    const nextState = !unit.isActive;
+    setTogglingUnitId(unit.id);
+
+    try {
+      const res = await toggleUnitStatusAction(unit.id, nextState);
+      if (!res.ok || !res.data) {
+        addToast({
+          type: "error",
+          title: "Status Update Failed",
+          description: res.error || "Unable to update unit status.",
+        });
+        return;
+      }
+
+      const updated = res.data;
+      setUnits((prev) =>
+        prev.map((u) => (u.id === updated.id ? updated : u))
+      );
+      addToast({
+        type: "success",
+        title: nextState ? "Unit Activated" : "Unit Deactivated",
+        description: `"${updated.name}" is now ${
+          nextState ? "Active" : "Inactive"
+        }.`,
+      });
+    } finally {
+      setTogglingUnitId(null);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* 1. TOP HEADER */}
@@ -364,7 +455,18 @@ export function CatalogClient({
         </div>
 
         <div className="flex items-center gap-2.5">
-          {activeTab === "categories" ? (
+          {activeTab === "units" ? (
+            <button
+              onClick={() => {
+                setEditingUnit(null);
+                setIsAddUnitOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white bg-[#162B4C] hover:bg-[#0F1D33] shadow-xs transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Unit
+            </button>
+          ) : activeTab === "categories" ? (
             <button
               onClick={() => {
                 setEditingCategory(null);
@@ -416,6 +518,20 @@ export function CatalogClient({
             ({categories.length})
           </span>
         </button>
+
+        <button
+          onClick={() => setActiveTab("units")}
+          className={`py-2 text-xs font-medium transition-colors relative whitespace-nowrap ${
+            activeTab === "units"
+              ? "text-slate-900 border-b-2 border-slate-900 font-semibold"
+              : "text-slate-500 hover:text-slate-700"
+          }`}
+        >
+          Units of Measurement
+          <span className="ml-1.5 text-[11px] text-slate-400 font-normal">
+            ({units.length})
+          </span>
+        </button>
       </div>
 
       {/* TAB CONTENT: PRODUCTS */}
@@ -465,6 +581,16 @@ export function CatalogClient({
         />
       )}
 
+      {/* TAB CONTENT: UNITS OF MEASUREMENT */}
+      {activeTab === "units" && (
+        <UnitsTable
+          units={units}
+          togglingId={togglingUnitId}
+          onEditUnit={handleEditUnit}
+          onToggleUnitStatus={handleToggleUnitStatus}
+        />
+      )}
+
       {/* Variant Drawer */}
       <VariantSheet
         isOpen={isDrawerOpen}
@@ -498,6 +624,7 @@ export function CatalogClient({
         }}
         product={variantParentProduct || selectedProduct}
         initialVariant={editingVariant}
+        units={units}
         onSubmit={handleSaveVariant}
       />
 
@@ -510,6 +637,18 @@ export function CatalogClient({
         }}
         onSubmit={handleSaveCategory}
         initialCategory={editingCategory}
+      />
+
+      {/* Add / Edit Unit Modal */}
+      <AddUnitModal
+        key={`${editingUnit?.id ?? "new"}-${isAddUnitOpen}`}
+        isOpen={isAddUnitOpen}
+        onClose={() => {
+          setIsAddUnitOpen(false);
+          setEditingUnit(null);
+        }}
+        onSubmit={handleSaveUnit}
+        initialUnit={editingUnit}
       />
 
       <ToastContainer toasts={toasts} onDismiss={handleDismissToast} />

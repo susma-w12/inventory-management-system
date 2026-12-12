@@ -4,8 +4,6 @@ import { AuthUserProvider } from "@/components/auth/AuthUserContext";
 import { requireAuth } from "@/lib/auth/session";
 import { getSalesmanPortalProfile } from "@/lib/salesman/profile";
 
-export const dynamic = "force-dynamic";
-
 export default async function SalesmanLayout({
   children,
 }: {

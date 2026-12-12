@@ -2,8 +2,6 @@ import { ProfileSettingsSection } from "@/components/company-admin/settings/Prof
 import { getCompanySettingsForOrg } from "@/lib/company-admin/settings";
 import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 
-export const dynamic = "force-dynamic";
-
 export default async function CompanyProfileSettingsPage() {
   const auth = await requireCompanyAdminContext();
   if (!auth.ok) {

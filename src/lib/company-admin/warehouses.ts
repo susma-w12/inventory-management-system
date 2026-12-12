@@ -285,8 +285,9 @@ export async function listCompanyWarehouses(
     prisma.warehouse.findMany({
       where: {
         organizationId,
+        isSystem: false,
         type: {
-          in: ["CENTRAL_WAREHOUSE", "DEPOT", "IN_TRANSIT"],
+          in: ["CENTRAL_WAREHOUSE", "DEPOT"],
         },
       },
       select: WAREHOUSE_SELECT,
@@ -554,6 +555,57 @@ export async function setCompanyWarehouseStatus(params: {
       error:
         "Only company-owned Central Warehouses and Depots can be updated by a Company Admin.",
     };
+  }
+
+  if (params.nextStatus === "INACTIVE") {
+    const [activeBalance, pendingTransfer, activeDispatch] = await Promise.all([
+      prisma.inventoryBalance.findFirst({
+        where: {
+          organizationId: params.organizationId,
+          warehouseId: existing.id,
+          OR: [{ quantityBase: { gt: 0 } }, { reservedBase: { gt: 0 } }],
+        },
+        select: { id: true },
+      }),
+      prisma.stockTransfer.findFirst({
+        where: {
+          organizationId: params.organizationId,
+          status: { in: ["PENDING", "IN_TRANSIT"] },
+          OR: [{ fromWarehouseId: existing.id }, { toWarehouseId: existing.id }],
+        },
+        select: { id: true, transferNumber: true },
+      }),
+      prisma.dispatch.findFirst({
+        where: {
+          senderOrganizationId: params.organizationId,
+          fromWarehouseId: existing.id,
+          status: { in: ["IN_TRANSIT", "PARTIALLY_RECEIVED"] },
+        },
+        select: { id: true, challanNumber: true },
+      }),
+    ]);
+
+    if (activeBalance) {
+      return {
+        ok: false,
+        error:
+          "Cannot deactivate a warehouse that still holds on-hand or reserved stock. Transfer or adjust stock to 0 first.",
+      };
+    }
+
+    if (pendingTransfer) {
+      return {
+        ok: false,
+        error: `Cannot deactivate this warehouse while internal transfer ${pendingTransfer.transferNumber} is pending or in transit.`,
+      };
+    }
+
+    if (activeDispatch) {
+      return {
+        ok: false,
+        error: `Cannot deactivate this warehouse while dispatch ${activeDispatch.challanNumber} is still in transit.`,
+      };
+    }
   }
 
   const updated = await prisma.warehouse.update({

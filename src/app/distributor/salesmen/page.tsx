@@ -3,8 +3,6 @@ import { requireAuth } from "@/lib/auth/session";
 import { listDistributorSalesmenData } from "@/lib/distributor/salesmen";
 import { DistributorSalesmenClient } from "@/components/distributor/salesmen/DistributorSalesmenClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorSalesmenPage() {
   const user = await requireAuth(["DISTRIBUTOR_ADMIN"]);
 

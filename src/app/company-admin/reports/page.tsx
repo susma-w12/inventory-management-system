@@ -5,8 +5,6 @@ import {
 } from "@/lib/company-admin/reports";
 import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 
-export const dynamic = "force-dynamic";
-
 interface ReportsPageProps {
   searchParams: Promise<{ range?: string | string[] }>;
 }

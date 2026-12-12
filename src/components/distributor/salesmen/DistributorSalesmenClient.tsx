@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Plus,
@@ -52,6 +53,7 @@ import {
   updateSalesmanAction,
 } from "@/app/distributor/salesmen/actions";
 import { AssignRouteModal } from "@/components/distributor/salesmen/AssignRouteModal";
+import { ManageRoutesModal } from "@/components/distributor/beats/ManageRoutesModal";
 
 function getActivityBadgeVariant(status: UiActivityStatus) {
   switch (status) {
@@ -64,17 +66,6 @@ function getActivityBadgeVariant(status: UiActivityStatus) {
   }
 }
 
-const DEFAULT_BEAT_OPTIONS = [
-  "Central & North Kathmandu",
-  "New Road & Ason",
-  "Baneshwor & Koteshwor",
-  "Patan & Jawalakhel",
-  "Naxal & Baluwatar",
-  "Lazimpat & Maharajgunj",
-  "Boudha & Chabahil",
-  "Teku & Kalimati",
-];
-
 interface DistributorSalesmenClientProps {
   initialData: DistributorSalesmenDirectoryData;
 }
@@ -82,6 +73,7 @@ interface DistributorSalesmenClientProps {
 export function DistributorSalesmenClient({
   initialData,
 }: DistributorSalesmenClientProps) {
+  const router = useRouter();
   const [salesmen, setSalesmen] = useState<DistributorSalesmanItem[]>(
     initialData.salesmen
   );
@@ -121,6 +113,7 @@ export function DistributorSalesmenClient({
     initialData.retailerOptions
   );
   const [isAssignRouteOpen, setIsAssignRouteOpen] = useState(false);
+  const [isManageRoutesOpen, setIsManageRoutesOpen] = useState(false);
   const [assignRouteInitialSalesmanId, setAssignRouteInitialSalesmanId] =
     useState<string | null>(null);
   const [assignRouteKey, setAssignRouteKey] = useState(0);
@@ -150,9 +143,14 @@ export function DistributorSalesmenClient({
   };
 
   const beatOptions = useMemo(() => {
-    const merged = new Set<string>([...DEFAULT_BEAT_OPTIONS, ...dbBeats]);
-    return Array.from(merged);
-  }, [dbBeats]);
+    const merged = new Set<string>(dbBeats);
+    for (const sm of salesmen) {
+      for (const beat of sm.assignedBeats) {
+        if (beat.name) merged.add(beat.name);
+      }
+    }
+    return Array.from(merged).sort((a, b) => a.localeCompare(b));
+  }, [dbBeats, salesmen]);
 
   // Bento KPI Metrics
   const kpis = useMemo(() => {
@@ -430,6 +428,16 @@ export function DistributorSalesmenClient({
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsManageRoutesOpen(true)}
+            size="sm"
+            className="border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs text-xs h-9 px-3.5"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            Manage Routes
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -1139,6 +1147,15 @@ export function DistributorSalesmenClient({
         beatOptions={beatOptionsData}
         retailerOptions={retailerOptionsData}
         initialSalesmanId={assignRouteInitialSalesmanId}
+        onBeatCreated={(beat) => {
+          setBeatOptionsData((prev) =>
+            prev.some((b) => b.id === beat.id) ? prev : [...prev, beat]
+          );
+          setDbBeats((prev) =>
+            prev.includes(beat.name) ? prev : [...prev, beat.name]
+          );
+          router.refresh();
+        }}
         onSaved={(directory, summary) => {
           applyDirectoryData(directory);
           showToast(
@@ -1147,6 +1164,24 @@ export function DistributorSalesmenClient({
                 ? ` (${summary.reassignedCount} reassigned)`
                 : "")
           );
+        }}
+      />
+
+      <ManageRoutesModal
+        isOpen={isManageRoutesOpen}
+        onClose={() => setIsManageRoutesOpen(false)}
+        onRoutesUpdated={(updatedBeats) => {
+          const active = updatedBeats.filter((b) => b.status === "ACTIVE");
+          setDbBeats(active.map((b) => b.name));
+          setBeatOptionsData(
+            active.map((b) => ({
+              id: b.id,
+              code: b.code,
+              name: b.name,
+              area: b.area,
+            }))
+          );
+          router.refresh();
         }}
       />
     </div>

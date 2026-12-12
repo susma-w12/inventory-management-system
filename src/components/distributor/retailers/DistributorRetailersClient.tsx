@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Plus,
@@ -9,6 +10,7 @@ import {
   FileSpreadsheet,
   Store,
   PauseCircle,
+  MapPin,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,7 @@ import {
 } from "@/components/distributor/retailers/RouteCombobox";
 import { RetailerDetailsSheet } from "@/components/distributor/retailers/RetailerDetailsSheet";
 import { ImportRetailersModal } from "@/components/distributor/retailers/ImportRetailersModal";
+import { ManageRoutesModal } from "@/components/distributor/beats/ManageRoutesModal";
 
 type RetailerSortBy = "newest" | "name_asc" | "most_orders";
 
@@ -48,6 +51,7 @@ interface DistributorRetailersClientProps {
 export function DistributorRetailersClient({
   initialData,
 }: DistributorRetailersClientProps) {
+  const router = useRouter();
   const [directory, setDirectory] = useState<DistributorRetailersData>(initialData);
   const [selectedRoute, setSelectedRoute] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
@@ -65,6 +69,7 @@ export function DistributorRetailersClient({
   const [selectedRetailerForSheet, setSelectedRetailerForSheet] =
     useState<DistributorRetailerItem | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isManageRoutesOpen, setIsManageRoutesOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -94,6 +99,9 @@ export function DistributorRetailersClient({
   // Compute unique routes / beats with counts for searchable RouteCombobox
   const routeOptions: RouteOption[] = useMemo(() => {
     const counts = new Map<string, number>();
+    for (const beat of directory.beats) {
+      if (beat.name) counts.set(beat.name, 0);
+    }
     for (const r of retailers) {
       const beat = r.Beat || r.Area || "General";
       counts.set(beat, (counts.get(beat) || 0) + 1);
@@ -101,7 +109,7 @@ export function DistributorRetailersClient({
     return Array.from(counts.entries())
       .map(([value, count]) => ({ value, count }))
       .sort((a, b) => a.value.localeCompare(b.value));
-  }, [retailers]);
+  }, [retailers, directory.beats]);
 
   const availableRoutesForModal = useMemo(() => {
     const names = new Set<string>();
@@ -304,6 +312,18 @@ export function DistributorRetailersClient({
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isPending}
+            onClick={() => setIsManageRoutesOpen(true)}
+            className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs text-xs h-9 px-3.5"
+          >
+            <MapPin className="w-3.5 h-3.5 text-slate-500" />
+            Manage Routes
+          </Button>
+
           <Button
             type="button"
             variant="outline"
@@ -660,6 +680,30 @@ export function DistributorRetailersClient({
         onClose={() => setIsImportModalOpen(false)}
         onImportRetailers={handleBulkImportRetailers}
         nextCodeStartIndex={directory.nextAutoCodeIndex}
+      />
+
+      <ManageRoutesModal
+        isOpen={isManageRoutesOpen}
+        onClose={() => setIsManageRoutesOpen(false)}
+        onRoutesUpdated={(updatedBeats) => {
+          const active = updatedBeats.filter((b) => b.status === "ACTIVE");
+          const beatNameById = new Map(updatedBeats.map((b) => [b.id, b.name]));
+          setDirectory((prev) => ({
+            ...prev,
+            beats: active.map((b) => ({
+              id: b.id,
+              code: b.code,
+              name: b.name,
+              area: b.area,
+            })),
+            retailers: prev.retailers.map((r) => {
+              if (!r.Beat_ID) return r;
+              const nextName = beatNameById.get(r.Beat_ID);
+              return nextName ? { ...r, Beat: nextName } : r;
+            }),
+          }));
+          router.refresh();
+        }}
       />
     </div>
   );

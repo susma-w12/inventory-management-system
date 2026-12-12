@@ -2,8 +2,6 @@ import { SalesLedgerClient } from "@/components/distributor/sales/SalesLedgerCli
 import { listDistributorSalesData } from "@/lib/distributor/sales";
 import { requireDistributorAdminContext } from "@/lib/distributor/warehouses";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorSalesPage() {
   const auth = await requireDistributorAdminContext();
 

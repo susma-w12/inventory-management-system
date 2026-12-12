@@ -33,7 +33,7 @@ export interface WritableWarehouseOption {
   id: string;
   code: string;
   name: string;
-  type: "CENTRAL_WAREHOUSE" | "DEPOT";
+  type: "CENTRAL_WAREHOUSE" | "DEPOT" | "DISTRIBUTOR_GODOWN";
   city: string;
 }
 
@@ -89,6 +89,7 @@ export interface AddOpeningStockPayload {
   warehouseId: string;
   quantityBase?: number;
   cases?: number;
+  reorderLevelCases?: number | null;
   batchCode?: string | null;
   mfgDate?: string | null;
   expiryDate?: string | null;
@@ -105,6 +106,9 @@ export interface AdjustCompanyStockPayload {
   notes?: string | null;
   referenceNo?: string | null;
   batchId?: string | null;
+  batchCode?: string | null;
+  mfgDate?: string | null;
+  expiryDate?: string | null;
 }
 
 export interface InventoryActionResult<T = unknown> {
@@ -155,6 +159,51 @@ function parseOptionalDate(value?: string | null): Date | null {
   return parsed;
 }
 
+// Batch.expiryDate is NOT NULL. When a product does not track expiry we keep a
+// placeholder date (mfg + 365 days) so the batch row stays valid.
+const DEFAULT_SHELF_LIFE_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Returns the batch id for a batch code, creating the batch when it is new.
+ * Must run inside a transaction.
+ */
+async function resolveBatchId(
+  tx: Prisma.TransactionClient,
+  params: {
+    organizationId: string;
+    variantId: string;
+    batchCode: string;
+    mfgDate: Date;
+    expiryDate: Date;
+  }
+): Promise<string> {
+  const existing = await tx.batch.findUnique({
+    where: {
+      organizationId_variantId_batchCode: {
+        organizationId: params.organizationId,
+        variantId: params.variantId,
+        batchCode: params.batchCode,
+      },
+    },
+    select: { id: true },
+  });
+
+  if (existing) return existing.id;
+
+  const created = await tx.batch.create({
+    data: {
+      organizationId: params.organizationId,
+      variantId: params.variantId,
+      batchCode: params.batchCode,
+      mfgDate: params.mfgDate,
+      expiryDate: params.expiryDate,
+    },
+    select: { id: true },
+  });
+
+  return created.id;
+}
+
 /**
  * Fetches the full inventory ledger for the authenticated Company Admin's organization,
  * including zero-stock variants, warehouse breakdowns, and read-only connected distributor
@@ -195,7 +244,6 @@ export async function getCompanyInventoryPageData(
       where: {
         companyId: companyOrgId,
         status: "ACTIVE",
-        allowCompanyViewOwnProductStock: true,
         distributor: {
           status: "ACTIVE",
           type: "DISTRIBUTOR",
@@ -375,7 +423,15 @@ export async function getCompanyInventoryPageData(
     }))
   );
 
-  const ledgerRows: InventoryLedgerRow[] = variants.map((v) => {
+  // Only display variants that have at least one inventory balance record
+  // (newly created catalog variants without stock should not appear as 0-stock rows).
+  const stockedVariants = variants.filter(
+    (v) =>
+      companyBalanceMap.has(v.id) ||
+      distributorBalancesByCompanyVariantAndWarehouse.has(v.id)
+  );
+
+  const ledgerRows: InventoryLedgerRow[] = stockedVariants.map((v) => {
     const defaultUnit = v.units[0];
     const caseFactor = defaultUnit?.factorToBase || 24;
     const caseUnitName = defaultUnit?.unitName || "Case";
@@ -503,6 +559,8 @@ export async function getCompanyInventoryPageData(
       totalNodeCount: physicalNodes.length,
       hasLocalizedStockout,
       hasLocalizedLowStock,
+      tracksBatch: v.product.tracksBatch,
+      tracksExpiry: v.product.tracksExpiry,
     };
   });
 
@@ -575,23 +633,21 @@ export async function listCompanyVariantMovements(
     return { ok: false, error: "Invalid variant identifier." };
   }
 
-  const variant = await prisma.productVariant.findFirst({
-    where: {
-      id: variantId,
-      organizationId: companyOrgId,
-    },
-    select: { id: true },
-  });
-
-  if (!variant) {
-    return { ok: false, error: "Product variant not found for your company." };
-  }
-
-  const movements = await prisma.stockMovement.findMany({
-    where: {
-      organizationId: companyOrgId,
-      variantId,
-    },
+  // Both reads run together: the movement query is already scoped to the
+  // company, so the variant lookup is only a guard for the error message.
+  const [variant, movements] = await Promise.all([
+    prisma.productVariant.findFirst({
+      where: {
+        id: variantId,
+        organizationId: companyOrgId,
+      },
+      select: { id: true },
+    }),
+    prisma.stockMovement.findMany({
+      where: {
+        organizationId: companyOrgId,
+        variantId,
+      },
     include: {
       batch: {
         select: { batchCode: true },
@@ -611,9 +667,14 @@ export async function listCompanyVariantMovements(
         },
       },
     },
-    orderBy: [{ movementDate: "desc" }, { createdAt: "desc" }],
-    take: 200,
-  });
+      orderBy: [{ movementDate: "desc" }, { createdAt: "desc" }],
+      take: 200,
+    }),
+  ]);
+
+  if (!variant) {
+    return { ok: false, error: "Product variant not found for your company." };
+  }
 
   const items: MovementHistoryItem[] = movements.map((m) => {
     const fullName = `${m.createdBy.firstName} ${m.createdBy.lastName}`.trim();
@@ -677,7 +738,7 @@ export async function addCompanyOpeningStock(params: {
       },
       include: {
         product: {
-          select: { status: true },
+          select: { status: true, tracksBatch: true, tracksExpiry: true },
         },
         units: {
           orderBy: [{ factorToBase: "desc" }],
@@ -728,15 +789,38 @@ export async function addCompanyOpeningStock(params: {
     return { ok: false, error: "Opening stock quantity must be greater than zero." };
   }
 
-  const normalizedBatchCode = payload.batchCode?.trim().toUpperCase() || null;
+  const tracksBatch = variant.product.tracksBatch;
+  const tracksExpiry = variant.product.tracksExpiry;
+  const normalizedBatchCode = tracksBatch
+    ? payload.batchCode?.trim().toUpperCase() || null
+    : null;
+
+  if (tracksBatch && !normalizedBatchCode) {
+    return {
+      ok: false,
+      error: "This product tracks batches. Enter a batch or lot code.",
+    };
+  }
+
   let parsedMfgDate: Date | null = null;
   let parsedExpiryDate: Date | null = null;
 
   if (normalizedBatchCode) {
     parsedMfgDate = parseOptionalDate(payload.mfgDate) || new Date();
-    parsedExpiryDate =
-      parseOptionalDate(payload.expiryDate) ||
-      new Date(parsedMfgDate.getTime() + 365 * 24 * 60 * 60 * 1000);
+    parsedExpiryDate = parseOptionalDate(payload.expiryDate);
+
+    if (tracksExpiry && !parsedExpiryDate) {
+      return {
+        ok: false,
+        error: "This product tracks expiry. Enter an expiry date.",
+      };
+    }
+
+    if (!parsedExpiryDate) {
+      parsedExpiryDate = new Date(
+        parsedMfgDate.getTime() + DEFAULT_SHELF_LIFE_MS
+      );
+    }
 
     if (parsedExpiryDate < parsedMfgDate) {
       return {
@@ -746,89 +830,91 @@ export async function addCompanyOpeningStock(params: {
     }
   }
 
-  const movement = await prisma.$transaction(async (tx) => {
-    let batchId: string | null = null;
+  const parsedReorderLevelCases =
+    payload.reorderLevelCases !== undefined && payload.reorderLevelCases !== null
+      ? Math.round(Number(payload.reorderLevelCases))
+      : null;
 
-    if (normalizedBatchCode && parsedMfgDate && parsedExpiryDate) {
-      const existingBatch = await tx.batch.findUnique({
-        where: {
-          organizationId_variantId_batchCode: {
-            organizationId,
-            variantId: variant.id,
-            batchCode: normalizedBatchCode,
-          },
-        },
-        select: { id: true },
-      });
+  if (
+    parsedReorderLevelCases !== null &&
+    (!Number.isFinite(parsedReorderLevelCases) || parsedReorderLevelCases < 0)
+  ) {
+    return { ok: false, error: "Reorder level must be zero or greater." };
+  }
 
-      if (existingBatch) {
-        batchId = existingBatch.id;
-      } else {
-        const createdBatch = await tx.batch.create({
-          data: {
-            organizationId,
-            variantId: variant.id,
-            batchCode: normalizedBatchCode,
-            mfgDate: parsedMfgDate,
-            expiryDate: parsedExpiryDate,
-          },
-          select: { id: true },
+  const movement = await prisma.$transaction(
+    async (tx) => {
+      let batchId: string | null = null;
+
+      if (normalizedBatchCode && parsedMfgDate && parsedExpiryDate) {
+        batchId = await resolveBatchId(tx, {
+          organizationId,
+          variantId: variant.id,
+          batchCode: normalizedBatchCode,
+          mfgDate: parsedMfgDate,
+          expiryDate: parsedExpiryDate,
         });
-        batchId = createdBatch.id;
       }
-    }
 
-    // Safe lookup for both batched and unbatched (batchId IS NULL) rows
-    const existingBalance = await tx.inventoryBalance.findFirst({
-      where: {
-        organizationId,
-        warehouseId: warehouse.id,
-        variantId: variant.id,
-        batchId,
-      },
-      select: { id: true },
-    });
-
-    if (existingBalance) {
-      await tx.inventoryBalance.update({
-        where: { id: existingBalance.id },
-        data: {
-          quantityBase: { increment: qtyBase },
-        },
-      });
-    } else {
-      await tx.inventoryBalance.create({
-        data: {
+      // Safe lookup for both batched and unbatched (batchId IS NULL) rows
+      const existingBalance = await tx.inventoryBalance.findFirst({
+        where: {
           organizationId,
           warehouseId: warehouse.id,
           variantId: variant.id,
           batchId,
-          quantityBase: qtyBase,
-          reservedBase: 0,
         },
+        select: { id: true },
       });
-    }
 
-    const createdMovement = await tx.stockMovement.create({
-      data: {
-        organizationId,
-        variantId: variant.id,
-        batchId,
-        fromWarehouseId: null,
-        toWarehouseId: warehouse.id,
-        movementType: "OPENING_BALANCE",
-        quantityBase: qtyBase,
-        movementDate: new Date(),
-        referenceNo: payload.referenceNo?.trim() || null,
-        reasonCode: "OPENING_BALANCE",
-        notes: payload.remarks?.trim() || null,
-        createdById: actorUserId,
-      },
-      select: { id: true },
-    });
+      if (existingBalance) {
+        await tx.inventoryBalance.update({
+          where: { id: existingBalance.id },
+          data: {
+            quantityBase: { increment: qtyBase },
+            ...(parsedReorderLevelCases !== null
+              ? { reorderLevelCases: parsedReorderLevelCases }
+              : {}),
+          },
+        });
+      } else {
+        await tx.inventoryBalance.create({
+          data: {
+            organizationId,
+            warehouseId: warehouse.id,
+            variantId: variant.id,
+            batchId,
+            quantityBase: qtyBase,
+            reservedBase: 0,
+            ...(parsedReorderLevelCases !== null
+              ? { reorderLevelCases: parsedReorderLevelCases }
+              : {}),
+          },
+        });
+      }
 
-    return createdMovement;
-  });
+      const createdMovement = await tx.stockMovement.create({
+        data: {
+          organizationId,
+          variantId: variant.id,
+          batchId,
+          fromWarehouseId: null,
+          toWarehouseId: warehouse.id,
+          movementType: "OPENING_BALANCE",
+          quantityBase: qtyBase,
+          movementDate: new Date(),
+          referenceNo: payload.referenceNo?.trim() || null,
+          reasonCode: "OPENING_BALANCE",
+          notes: payload.remarks?.trim() || null,
+          createdById: actorUserId,
+        },
+        select: { id: true },
+      });
+
+      return createdMovement;
+    },
+    { maxWait: 10000, timeout: 20000 }
+  );
 
   await recordPlatformAuditLog({
     actorUserId,
@@ -905,7 +991,9 @@ export async function adjustCompanyStock(params: {
         id: true,
         skuCode: true,
         status: true,
-        product: { select: { status: true } },
+        product: {
+          select: { status: true, tracksBatch: true, tracksExpiry: true },
+        },
       },
     }),
   ]);
@@ -936,15 +1024,71 @@ export async function adjustCompanyStock(params: {
   const requestedBatchId =
     payload.batchId && UUID_REGEX.test(payload.batchId) ? payload.batchId : null;
 
+  // Batch rules come from the product master: batch required only when the
+  // product tracks batches, expiry required only when it tracks expiry.
+  let newBatch: {
+    batchCode: string;
+    mfgDate: Date;
+    expiryDate: Date;
+  } | null = null;
+
+  if (payload.adjustmentType === "ADJUSTMENT_ADD" && variant.product.tracksBatch) {
+    const batchCode = payload.batchCode?.trim().toUpperCase() || null;
+
+    if (!batchCode && !requestedBatchId) {
+      return {
+        ok: false,
+        error: "This product tracks batches. Enter a batch or lot code.",
+      };
+    }
+
+    if (batchCode) {
+      const mfgDate = parseOptionalDate(payload.mfgDate) || new Date();
+      const expiryDate = parseOptionalDate(payload.expiryDate);
+
+      if (variant.product.tracksExpiry && !expiryDate) {
+        return {
+          ok: false,
+          error: "This product tracks expiry. Enter an expiry date.",
+        };
+      }
+
+      if (expiryDate && expiryDate < mfgDate) {
+        return {
+          ok: false,
+          error: "Expiry date cannot be earlier than manufacturing date.",
+        };
+      }
+
+      newBatch = {
+        batchCode,
+        mfgDate,
+        expiryDate:
+          expiryDate ?? new Date(mfgDate.getTime() + DEFAULT_SHELF_LIFE_MS),
+      };
+    }
+  }
+
   try {
     const movement = await prisma.$transaction(async (tx) => {
       if (payload.adjustmentType === "ADJUSTMENT_ADD") {
+        const batchId = variant.product.tracksBatch
+          ? requestedBatchId ??
+            (newBatch
+              ? await resolveBatchId(tx, {
+                  organizationId,
+                  variantId: variant.id,
+                  ...newBatch,
+                })
+              : null)
+          : null;
+
         const existingBalance = await tx.inventoryBalance.findFirst({
           where: {
             organizationId,
             warehouseId: warehouse.id,
             variantId: variant.id,
-            batchId: requestedBatchId,
+            batchId,
           },
           select: { id: true },
         });
@@ -960,7 +1104,7 @@ export async function adjustCompanyStock(params: {
               organizationId,
               warehouseId: warehouse.id,
               variantId: variant.id,
-              batchId: requestedBatchId,
+              batchId,
               quantityBase: qtyBase,
               reservedBase: 0,
             },
@@ -971,7 +1115,7 @@ export async function adjustCompanyStock(params: {
           data: {
             organizationId,
             variantId: variant.id,
-            batchId: requestedBatchId,
+            batchId,
             fromWarehouseId: null,
             toWarehouseId: warehouse.id,
             movementType: "ADJUSTMENT_ADD",
@@ -1200,7 +1344,6 @@ export async function getWarehouseStockDetails(
           some: {
             companyId: companyOrgId,
             status: "ACTIVE",
-            allowCompanyViewOwnProductStock: true,
           },
         },
       },

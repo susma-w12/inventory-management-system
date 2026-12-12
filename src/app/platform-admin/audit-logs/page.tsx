@@ -5,8 +5,6 @@ import {
   SerializedAuditLog,
 } from "@/components/platform-admin/AuditLogsClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function PlatformAdminAuditLogsPage() {
   const rows = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },

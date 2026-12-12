@@ -15,6 +15,9 @@ export interface StockAdjustmentSubmitInput {
   quantityBase: number;
   reasonCode: string;
   notes: string;
+  batchCode?: string;
+  mfgDate?: string;
+  expiryDate?: string;
 }
 
 interface StockAdjustModalProps {
@@ -42,6 +45,9 @@ export function StockAdjustModal({
   const [casesQty, setCasesQty] = useState<string>("");
   const [reasonCode, setReasonCode] = useState<string>("CYCLE_COUNT_AUDIT");
   const [remarks, setRemarks] = useState<string>("");
+  const [batchCode, setBatchCode] = useState<string>("");
+  const [mfgDate, setMfgDate] = useState<string>("");
+  const [expiryDate, setExpiryDate] = useState<string>("");
   const [error, setError] = useState<string>("");
 
   if (!isOpen || !row) return null;
@@ -56,6 +62,10 @@ export function StockAdjustModal({
   const warehouseAvailableBase =
     selectedNode?.availableQuantity ??
     Math.max(0, warehouseOnHandBase - warehouseReservedBase);
+
+  // Adding stock follows the product master's batch and expiry rules.
+  const showBatch = adjustmentType === "ADJUSTMENT_ADD" && row.tracksBatch;
+  const showExpiry = showBatch && row.tracksExpiry;
 
   const currentWarehouseCases = Math.floor(warehouseOnHandBase / row.caseFactor);
   const parsedCases = parseInt(casesQty, 10);
@@ -78,6 +88,18 @@ export function StockAdjustModal({
       setError("Reason code is required.");
       return;
     }
+    if (showBatch && !batchCode.trim()) {
+      setError("This product tracks batches. Enter a batch or lot code.");
+      return;
+    }
+    if (showExpiry && !expiryDate) {
+      setError("This product tracks expiry. Select an expiry date.");
+      return;
+    }
+    if (showBatch && mfgDate && expiryDate && expiryDate < mfgDate) {
+      setError("Expiry date cannot be earlier than the manufacturing date.");
+      return;
+    }
     if (
       (adjustmentType === "ADJUSTMENT_REMOVE" ||
         adjustmentType === "DAMAGE_WRITE_OFF") &&
@@ -96,6 +118,9 @@ export function StockAdjustModal({
       quantityBase: deltaBase,
       reasonCode,
       notes: remarks.trim() || "Warehouse audit reconciliation",
+      batchCode: showBatch ? batchCode.trim().toUpperCase() : undefined,
+      mfgDate: showBatch ? mfgDate : undefined,
+      expiryDate: showExpiry ? expiryDate : undefined,
     });
 
     if (ok !== false) {
@@ -207,6 +232,51 @@ export function StockAdjustModal({
               <option value="DAMAGE_WRITE_OFF">Damage / Expiry Write-off</option>
             </select>
           </div>
+
+          {showBatch && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className={showExpiry ? "" : "col-span-2"}>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Batch / Lot Code *
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. BAT-2026-OP01"
+                  value={batchCode}
+                  onChange={(e) => setBatchCode(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Mfg Date
+                </label>
+                <input
+                  type="date"
+                  value={mfgDate}
+                  onChange={(e) => setMfgDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                />
+              </div>
+
+              {showExpiry && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Expiry Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={expiryDate}
+                    onChange={(e) => setExpiryDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                    required
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">

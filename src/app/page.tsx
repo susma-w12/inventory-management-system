@@ -2,8 +2,6 @@ import { redirect } from "next/navigation";
 import { getAuthContext } from "@/lib/auth/session";
 import { getDashboardPathForRole } from "@/lib/auth/roles";
 
-export const dynamic = "force-dynamic";
-
 export default async function RootPage() {
   const ctx = await getAuthContext();
 

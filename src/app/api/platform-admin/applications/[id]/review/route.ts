@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { COMPANY_SETTINGS_CACHE_TAG } from "@/lib/company-admin/settings";
 import { requireApiAuth } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
@@ -403,6 +405,10 @@ export async function POST(
     if (!result) {
       throw new Error("Failed to generate a unique organization code.");
     }
+
+    // A new organization and its settings row exist now. Clear the settings
+    // cache so no earlier default read can stay cached for this organization.
+    revalidateTag(COMPANY_SETTINGS_CACHE_TAG, "max");
 
     await recordPlatformAuditLog({
       actorUserId: auth.user.id,

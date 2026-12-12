@@ -4,8 +4,6 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { getDistributorInvitationPreview } from "@/lib/auth/distributor-onboarding";
 import { AcceptDistributorInviteForm } from "@/components/auth/AcceptDistributorInviteForm";
 
-export const dynamic = "force-dynamic";
-
 interface InviteDistributorPageProps {
   searchParams: Promise<{ token?: string }>;
 }

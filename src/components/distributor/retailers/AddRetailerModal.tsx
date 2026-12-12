@@ -30,31 +30,18 @@ interface AddRetailerModalProps {
   availableRoutes?: string[];
 }
 
-const DEFAULT_ROUTES = [
-  "Naxal-Baluwatar",
-  "Lazimpat-Maharajgunj",
-  "New Road-Ason",
-  "Teku-Kalimati",
-  "Kalimati-Kuleshwor",
-  "Baneshwor-Koteshwor",
-  "Patan-Jawalakhel",
-  "Boudha-Chabahil",
-  "Balaju-Swayambhu",
-  "Thamel-Lainchaur",
-];
-
 export function AddRetailerModal({
   isOpen,
   onClose,
   onSaveRetailer,
   initialRetailer,
   nextAutoCode = "RET-006",
-  availableRoutes = DEFAULT_ROUTES,
+  availableRoutes = [],
 }: AddRetailerModalProps) {
   const [name, setName] = useState("");
   const [proprietor, setProprietor] = useState("");
   const [phone, setPhone] = useState("+977-");
-  const [beat, setBeat] = useState(availableRoutes[0] || "Naxal-Baluwatar");
+  const [beat, setBeat] = useState(availableRoutes[0] || "");
   const [address, setAddress] = useState("");
   const [landmark, setLandmark] = useState("");
   const [panVat, setPanVat] = useState("");
@@ -70,7 +57,6 @@ export function AddRetailerModal({
   const routeOptions = useMemo(() => {
     return Array.from(
       new Set([
-        ...DEFAULT_ROUTES,
         ...availableRoutes,
         ...(initialRetailer?.Beat ? [initialRetailer.Beat] : []),
       ])
@@ -94,7 +80,7 @@ export function AddRetailerModal({
       setName(initialRetailer.Name || "");
       setProprietor(initialRetailer.Proprietor || "");
       setPhone(initialRetailer.Phone || "+977-");
-      setBeat(initialRetailer.Beat || initialRetailer.Area || DEFAULT_ROUTES[0]);
+      setBeat(initialRetailer.Beat || initialRetailer.Area || availableRoutes[0] || "");
       setAddress(initialRetailer.Address || "");
       setLandmark(initialRetailer.Landmark || "");
       setPanVat(
@@ -106,7 +92,7 @@ export function AddRetailerModal({
       setName("");
       setProprietor("");
       setPhone("+977-");
-      setBeat(DEFAULT_ROUTES[0]);
+      setBeat(availableRoutes[0] || "");
       setAddress("");
       setLandmark("");
       setPanVat("");

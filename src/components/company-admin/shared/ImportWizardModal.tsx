@@ -318,18 +318,20 @@ export function ImportWizardModal({
       const locationCode = locIdx >= 0 ? (cells[locIdx] || "").trim() : "";
       const rawQtyStr = qtyIdx >= 0 ? (cells[qtyIdx] || "").replace(/,/g, "").trim() : "";
       const rawQty = Number(rawQtyStr);
-      const batchCode =
+      const rawBatchCode =
         batchIdx >= 0 && cells[batchIdx]?.trim()
           ? cells[batchIdx].trim().toUpperCase()
-          : `BAT-IMP-${String(i + 1).padStart(3, "0")}`;
-      const expiryDate =
+          : "";
+      const rawExpiryDate =
         expiryIdx >= 0 && cells[expiryIdx]?.trim()
           ? cells[expiryIdx].trim()
-          : "2027-10-01";
+          : "";
 
       const matchedSku = skus.find(
         (s) => s.skuCode.toLowerCase() === skuCode.toLowerCase(),
       );
+      const tracksBatch = matchedSku?.tracksBatch ?? false;
+      const tracksExpiry = matchedSku?.tracksExpiry ?? false;
       const matchedWarehouse = warehouses.find(
         (w) =>
           w.code.toLowerCase() === locationCode.toLowerCase() ||
@@ -352,6 +354,16 @@ export function ImportWizardModal({
       if (!rawQtyStr || Number.isNaN(rawQty) || rawQty <= 0) {
         errors.push("Qty must be > 0");
       }
+
+      if (tracksBatch && !rawBatchCode) {
+        errors.push("Missing batch (product tracks batches)");
+      }
+      if (tracksBatch && tracksExpiry && !rawExpiryDate) {
+        errors.push("Missing expiry (product tracks expiry)");
+      }
+
+      const batchCode = tracksBatch ? rawBatchCode : "";
+      const expiryDate = tracksBatch && tracksExpiry ? rawExpiryDate : "";
 
       const valid = errors.length === 0;
       const cases =

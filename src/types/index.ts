@@ -381,6 +381,8 @@ export interface InventoryLedgerRow {
   totalNodeCount?: number;
   hasLocalizedStockout?: boolean;
   hasLocalizedLowStock?: boolean;
+  tracksBatch: boolean;
+  tracksExpiry: boolean;
 }
 
 export interface OpeningStockInput {
@@ -394,6 +396,7 @@ export interface OpeningStockInput {
   expiryDate: string;
   cases: number;
   quantityBase: number;
+  reorderLevelCases?: number | null;
   referenceNo: string;
   remarks?: string;
 }
@@ -524,6 +527,8 @@ export interface DistributorGodownStockItem {
   quantityBase: number;
   batchCode: string;
   batchCount?: number;
+  tracksBatch?: boolean;
+  tracksExpiry?: boolean;
   mfgDate: string;
   expiryDate: string;
   reorderLevelCases: number;

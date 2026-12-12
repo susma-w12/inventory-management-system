@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { requireApiAuth } from "@/lib/auth/session";
-import { createSignedLogoUrl } from "@/lib/company-admin/settings";
+import {
+  COMPANY_SETTINGS_CACHE_TAG,
+  createSignedLogoUrl,
+} from "@/lib/company-admin/settings";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
 import { prisma } from "@/lib/prisma";
 import { getApplicationsBucket } from "@/lib/security/application-storage";
@@ -98,6 +102,7 @@ export async function POST(req: NextRequest) {
       where: { id: auth.user.organizationId },
       data: { logoStoragePath: storagePath },
     });
+    revalidateTag(COMPANY_SETTINGS_CACHE_TAG, "max");
 
     if (org.logoStoragePath) {
       await supabase.storage
@@ -171,6 +176,7 @@ export async function DELETE(req: NextRequest) {
       where: { id: auth.user.organizationId },
       data: { logoStoragePath: null },
     });
+    revalidateTag(COMPANY_SETTINGS_CACHE_TAG, "max");
 
     await recordPlatformAuditLog({
       actorUserId: auth.user.id,

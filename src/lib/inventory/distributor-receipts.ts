@@ -118,9 +118,17 @@ export async function creditInventoryBalance(
     variantId: string;
     batchId: string | null;
     qtyBase: number;
+    reorderLevelCases?: number | null;
   }
 ) {
-  const { organizationId, warehouseId, variantId, batchId, qtyBase } = params;
+  const {
+    organizationId,
+    warehouseId,
+    variantId,
+    batchId,
+    qtyBase,
+    reorderLevelCases,
+  } = params;
 
   if (qtyBase <= 0) {
     return;
@@ -140,6 +148,9 @@ export async function creditInventoryBalance(
       where: { id: existing.id },
       data: {
         quantityBase: { increment: qtyBase },
+        ...(reorderLevelCases !== undefined && reorderLevelCases !== null
+          ? { reorderLevelCases }
+          : {}),
       },
     });
     return;
@@ -153,6 +164,9 @@ export async function creditInventoryBalance(
       batchId,
       quantityBase: qtyBase,
       reservedBase: 0,
+      ...(reorderLevelCases !== undefined && reorderLevelCases !== null
+        ? { reorderLevelCases }
+        : {}),
     },
   });
 }
@@ -193,6 +207,30 @@ export async function ensureDistributorCatalogMapping(
   });
 
   if (fallbackDistVariant) {
+    const existingAnyLink = await tx.distributorProductLink.findUnique({
+      where: {
+        distributorId_distributorVariantId_companyVariantId: {
+          distributorId,
+          distributorVariantId: fallbackDistVariant.id,
+          companyVariantId,
+        },
+      },
+      select: { id: true, isActive: true },
+    });
+
+    if (existingAnyLink) {
+      if (!existingAnyLink.isActive) {
+        await tx.distributorProductLink.update({
+          where: { id: existingAnyLink.id },
+          data: { isActive: true },
+        });
+      }
+      return {
+        distVariantId: fallbackDistVariant.id,
+        productLinkId: existingAnyLink.id,
+      };
+    }
+
     const createdLink = await tx.distributorProductLink.create({
       data: {
         distributorId,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ChevronRight,
   MoreHorizontal,
@@ -12,17 +12,34 @@ import { Badge } from "@/components/ui/badge";
 
 interface StockTableProps {
   rows: InventoryLedgerRow[];
+  disableExpand?: boolean;
   onInspectLedger: (variantId: string) => void;
   onAdjustStock: (row: InventoryLedgerRow) => void;
 }
 
 export function StockTable({
   rows,
+  disableExpand = false,
   onInspectLedger,
   onAdjustStock,
 }: StockTableProps) {
   const [expandedRowIds, setExpandedRowIds] = useState<Set<string>>(new Set());
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null);
+
+  useEffect(() => {
+    if (!activeMenuId) return;
+    const closeMenu = () => {
+      setActiveMenuId(null);
+      setMenuPosition(null);
+    };
+    window.addEventListener("scroll", closeMenu, true);
+    window.addEventListener("resize", closeMenu);
+    return () => {
+      window.removeEventListener("scroll", closeMenu, true);
+      window.removeEventListener("resize", closeMenu);
+    };
+  }, [activeMenuId]);
 
   const toggleRow = (variantId: string) => {
     setExpandedRowIds((prev) => {
@@ -42,7 +59,7 @@ export function StockTable({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50/75 border-b border-slate-200 text-xs font-medium text-slate-500">
-              <th className="py-3 px-3 w-10 text-center"></th>
+              {!disableExpand && <th className="py-3 px-3 w-10 text-center"></th>}
               <th className="py-3 px-4 min-w-[130px] font-semibold text-slate-600">ID SKU</th>
               <th className="py-3 px-4 min-w-[240px] font-semibold text-slate-600">Item Name</th>
               <th className="py-3 px-4 min-w-[140px] font-semibold text-slate-600">Category</th>
@@ -54,7 +71,7 @@ export function StockTable({
           <tbody className="divide-y divide-slate-100 text-xs">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-16 text-center text-slate-400">
+                <td colSpan={disableExpand ? 6 : 7} className="py-16 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center space-y-2">
                     <p className="text-sm font-medium text-slate-600">No inventory items found</p>
                     <p className="text-xs text-slate-400">Try adjusting your filters, search keyword, or status.</p>
@@ -83,29 +100,33 @@ export function StockTable({
                   <React.Fragment key={row.variantId}>
                     {/* Main Row (Summary) */}
                     <tr
-                      onClick={() => toggleRow(row.variantId)}
-                      className={`transition-colors cursor-pointer ${
-                        isExpanded ? "bg-slate-50/60" : "hover:bg-slate-50/80 bg-white"
+                      onClick={disableExpand ? undefined : () => toggleRow(row.variantId)}
+                      className={`transition-colors ${
+                        disableExpand
+                          ? "hover:bg-slate-50/80 bg-white"
+                          : `cursor-pointer ${isExpanded ? "bg-slate-50/60" : "hover:bg-slate-50/80 bg-white"}`
                       }`}
                     >
                       {/* Expand / Collapse Chevron */}
-                      <td className="py-3.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleRow(row.variantId);
-                          }}
-                          className="p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-200/50 transition-colors"
-                          aria-label={isExpanded ? "Collapse row" : "Expand row"}
-                        >
-                          <ChevronRight
-                            className={`w-4 h-4 transition-transform duration-150 ${
-                              isExpanded ? "rotate-90 text-slate-700" : ""
-                            }`}
-                          />
-                        </button>
-                      </td>
+                      {!disableExpand && (
+                        <td className="py-3.5 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleRow(row.variantId);
+                            }}
+                            className="p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-200/50 transition-colors"
+                            aria-label={isExpanded ? "Collapse row" : "Expand row"}
+                          >
+                            <ChevronRight
+                              className={`w-4 h-4 transition-transform duration-150 ${
+                                isExpanded ? "rotate-90 text-slate-700" : ""
+                              }`}
+                            />
+                          </button>
+                        </td>
+                      )}
 
                       {/* ID SKU */}
                       <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
@@ -170,30 +191,45 @@ export function StockTable({
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            setActiveMenuId(isMenuOpen ? null : row.variantId);
+                            if (isMenuOpen) {
+                              setActiveMenuId(null);
+                              setMenuPosition(null);
+                            } else {
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setMenuPosition({
+                                top: rect.bottom + 4,
+                                right: window.innerWidth - rect.right,
+                              });
+                              setActiveMenuId(row.variantId);
+                            }
                           }}
                           className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
                         >
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
 
-                        {isMenuOpen && (
+                        {isMenuOpen && menuPosition && (
                           <>
                             {/* Backdrop */}
                             <div
-                              className="fixed inset-0 z-20"
+                              className="fixed inset-0 z-40"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setActiveMenuId(null);
+                                setMenuPosition(null);
                               }}
                             />
 
                             {/* Popover Menu */}
-                            <div className="absolute right-4 top-10 z-30 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-left animate-in fade-in zoom-in-95 duration-100">
+                            <div
+                              style={{ top: menuPosition.top, right: menuPosition.right }}
+                              className="fixed z-50 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-left animate-in fade-in zoom-in-95 duration-100"
+                            >
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setActiveMenuId(null);
+                                  setMenuPosition(null);
                                   onInspectLedger(row.variantId);
                                 }}
                                 className="w-full px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
@@ -205,6 +241,7 @@ export function StockTable({
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setActiveMenuId(null);
+                                  setMenuPosition(null);
                                   onAdjustStock(row);
                                 }}
                                 className="w-full px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
@@ -219,7 +256,7 @@ export function StockTable({
                     </tr>
 
                     {/* Expanded Row (Granular Location Detail) */}
-                    {isExpanded && (
+                    {!disableExpand && isExpanded && (
                       <tr className="bg-slate-50/40">
                         <td colSpan={7} className="py-3 px-4 pl-12 pr-6">
                           <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">

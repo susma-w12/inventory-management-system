@@ -16,8 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { getCompanyAdminDashboardData } from "@/lib/company-admin/dashboard";
 import { requireCompanyAdminContext } from "@/lib/company-admin/warehouses";
 
-export const dynamic = "force-dynamic";
-
 function formatShortValuation(amountNpr: number): string {
   if (amountNpr >= 1_000_000) {
     return `Rs. ${(amountNpr / 1_000_000).toFixed(2)}M Valuation`;

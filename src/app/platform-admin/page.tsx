@@ -2,8 +2,6 @@ import React from "react";
 import { prisma } from "@/lib/prisma";
 import { DashboardOverview } from "@/components/platform-admin/DashboardOverview";
 
-export const dynamic = "force-dynamic";
-
 export default async function PlatformAdminDashboardPage() {
   const [
     totalCompanies,

@@ -624,6 +624,127 @@ export async function getNewTransferWorkbenchData(
   };
 }
 
+/**
+ * Allocates stock from `fromWarehouseId` to `inTransitWarehouseId` either for
+ * a specific batch or via FEFO (earliest expiry first, unbatched last).
+ */
+async function allocateTransferBatches(
+  tx: Prisma.TransactionClient,
+  params: {
+    organizationId: string;
+    fromWarehouseId: string;
+    inTransitWarehouseId: string;
+    variantId: string;
+    requestedBatchId: string | null | undefined;
+    qtyBase: number;
+    skuCode: string;
+  }
+): Promise<Array<{ batchId: string | null; qtyBase: number }>> {
+  const {
+    organizationId,
+    fromWarehouseId,
+    inTransitWarehouseId,
+    variantId,
+    requestedBatchId,
+    qtyBase,
+    skuCode,
+  } = params;
+
+  const explicitBatchId =
+    requestedBatchId && requestedBatchId !== "FEFO" ? requestedBatchId : null;
+
+  if (explicitBatchId) {
+    const batch = await tx.batch.findFirst({
+      where: {
+        id: explicitBatchId,
+        organizationId,
+        variantId,
+      },
+      select: { id: true },
+    });
+    if (!batch) {
+      throw new Error(`Invalid batch selected for ${skuCode}.`);
+    }
+
+    await debitInventoryBalance(tx, {
+      organizationId,
+      warehouseId: fromWarehouseId,
+      variantId,
+      batchId: explicitBatchId,
+      qtyBase,
+      contextLabel: skuCode,
+    });
+
+    await creditInventoryBalance(tx, {
+      organizationId,
+      warehouseId: inTransitWarehouseId,
+      variantId,
+      batchId: explicitBatchId,
+      qtyBase,
+    });
+
+    return [{ batchId: explicitBatchId, qtyBase }];
+  }
+
+  // FEFO auto-allocation across available balances (earliest expiry first, unbatched last)
+  const balances = await tx.inventoryBalance.findMany({
+    where: {
+      organizationId,
+      warehouseId: fromWarehouseId,
+      variantId,
+      quantityBase: { gt: 0 },
+    },
+    include: {
+      batch: { select: { expiryDate: true } },
+    },
+  });
+
+  balances.sort((a, b) => {
+    const expA = a.batch?.expiryDate?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    const expB = b.batch?.expiryDate?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    return expA - expB;
+  });
+
+  const allocated: Array<{ batchId: string | null; qtyBase: number }> = [];
+  let remaining = qtyBase;
+
+  for (const bal of balances) {
+    if (remaining <= 0.0001) break;
+    const available = Math.max(
+      0,
+      Number(bal.quantityBase) - Number(bal.reservedBase)
+    );
+    if (available <= 0) continue;
+
+    const takeBase = Math.min(available, remaining);
+    await debitInventoryBalance(tx, {
+      organizationId,
+      warehouseId: fromWarehouseId,
+      variantId,
+      batchId: bal.batchId,
+      qtyBase: takeBase,
+      contextLabel: skuCode,
+    });
+
+    await creditInventoryBalance(tx, {
+      organizationId,
+      warehouseId: inTransitWarehouseId,
+      variantId,
+      batchId: bal.batchId,
+      qtyBase: takeBase,
+    });
+
+    allocated.push({ batchId: bal.batchId, qtyBase: takeBase });
+    remaining -= takeBase;
+  }
+
+  if (remaining > 0.0001) {
+    throw new Error(`Insufficient available stock for ${skuCode}.`);
+  }
+
+  return allocated;
+}
+
 export async function createInternalStockTransfer(
   ctx: CompanyActorContext,
   input: CreateInternalTransferInput
@@ -706,47 +827,27 @@ export async function createInternalStockTransfer(
         );
       }
 
-      const batchId = line.batchId || null;
-      if (batchId) {
-        const batch = await tx.batch.findFirst({
-          where: {
-            id: batchId,
-            organizationId: ctx.organizationId,
-            variantId: variant.id,
-          },
-          select: { id: true },
-        });
-        if (!batch) {
-          throw new Error(`Invalid batch selected for ${variant.skuCode}.`);
-        }
-      }
-
       const factor = variant.units[0] ? Number(variant.units[0].factorToBase) : 24;
       const sentBaseQty = line.caseQty * factor;
 
-      await debitInventoryBalance(tx, {
+      const allocations = await allocateTransferBatches(tx, {
         organizationId: ctx.organizationId,
-        warehouseId: fromWh.id,
+        fromWarehouseId: fromWh.id,
+        inTransitWarehouseId: inTransitWh.id,
         variantId: variant.id,
-        batchId,
+        requestedBatchId: line.batchId,
         qtyBase: sentBaseQty,
-        contextLabel: variant.skuCode,
-      });
-
-      await creditInventoryBalance(tx, {
-        organizationId: ctx.organizationId,
-        warehouseId: inTransitWh.id,
-        variantId: variant.id,
-        batchId,
-        qtyBase: sentBaseQty,
-      });
-
-      preparedLines.push({
-        variantId: variant.id,
-        batchId,
-        sentBaseQty,
         skuCode: variant.skuCode,
       });
+
+      for (const alloc of allocations) {
+        preparedLines.push({
+          variantId: variant.id,
+          batchId: alloc.batchId,
+          sentBaseQty: alloc.qtyBase,
+          skuCode: variant.skuCode,
+        });
+      }
     }
 
     const created = await tx.stockTransfer.create({
@@ -967,8 +1068,21 @@ export async function createDistributorDispatch(
   ctx: CompanyActorContext,
   input: CreateDistributorDispatchInput
 ) {
+  if (!input.fromWarehouseId) {
+    throw new Error("Please select a source warehouse.");
+  }
+  if (!input.toWarehouseId) {
+    throw new Error("Please select a destination distributor godown.");
+  }
   if (!input.lines.length) {
     throw new Error("At least one product line item is required.");
+  }
+
+  const dispatchDate = new Date(
+    input.dispatchDate || new Date().toISOString().slice(0, 10)
+  );
+  if (Number.isNaN(dispatchDate.getTime())) {
+    throw new Error("Please provide a valid dispatch date.");
   }
 
   const dispatch = await prisma.$transaction(async (tx) => {
@@ -1079,9 +1193,19 @@ export async function createDistributorDispatch(
     const inTransitWh = await ensureInTransitWarehouse(tx, ctx.organizationId);
     const challanNumber =
       input.challanNumber?.trim() || generateDocumentNumber("DC");
-    const dispatchDate = new Date(
-      input.dispatchDate || new Date().toISOString().slice(0, 10)
-    );
+
+    const existingChallan = await tx.dispatch.findFirst({
+      where: {
+        senderOrganizationId: ctx.organizationId,
+        challanNumber,
+      },
+      select: { id: true },
+    });
+    if (existingChallan) {
+      throw new Error(
+        `Dispatch challan number "${challanNumber}" already exists. Please use a unique challan number.`
+      );
+    }
 
     const preparedLines: Array<{
       variantId: string;
@@ -1112,21 +1236,6 @@ export async function createDistributorDispatch(
         );
       }
 
-      const batchId = line.batchId || null;
-      if (batchId) {
-        const batch = await tx.batch.findFirst({
-          where: {
-            id: batchId,
-            organizationId: ctx.organizationId,
-            variantId: variant.id,
-          },
-          select: { id: true },
-        });
-        if (!batch) {
-          throw new Error(`Invalid batch selected for ${variant.skuCode}.`);
-        }
-      }
-
       const factor = variant.units[0] ? Number(variant.units[0].factorToBase) : 24;
       const dispatchedBaseQty = line.caseQty * factor;
 
@@ -1155,31 +1264,26 @@ export async function createDistributorDispatch(
         );
       }
 
-      await debitInventoryBalance(tx, {
+      const allocations = await allocateTransferBatches(tx, {
         organizationId: ctx.organizationId,
-        warehouseId: fromWh.id,
+        fromWarehouseId: fromWh.id,
+        inTransitWarehouseId: inTransitWh.id,
         variantId: variant.id,
-        batchId,
+        requestedBatchId: line.batchId,
         qtyBase: dispatchedBaseQty,
-        contextLabel: variant.skuCode,
-      });
-
-      await creditInventoryBalance(tx, {
-        organizationId: ctx.organizationId,
-        warehouseId: inTransitWh.id,
-        variantId: variant.id,
-        batchId,
-        qtyBase: dispatchedBaseQty,
-      });
-
-      preparedLines.push({
-        variantId: variant.id,
-        batchId,
-        purchaseOrderLineId: matchedPoLineId,
-        dispatchedCases: line.caseQty,
-        dispatchedBaseQty,
         skuCode: variant.skuCode,
       });
+
+      for (const alloc of allocations) {
+        preparedLines.push({
+          variantId: variant.id,
+          batchId: alloc.batchId,
+          purchaseOrderLineId: matchedPoLineId,
+          dispatchedCases: Number((alloc.qtyBase / factor).toFixed(2)),
+          dispatchedBaseQty: alloc.qtyBase,
+          skuCode: variant.skuCode,
+        });
+      }
     }
 
     const created = await tx.dispatch.create({

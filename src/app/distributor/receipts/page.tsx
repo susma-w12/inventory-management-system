@@ -2,8 +2,6 @@ import { requireDistributorEcosystemContext } from "@/lib/distributor/context";
 import { getDistributorReceiptsPageData } from "@/lib/distributor/receipts";
 import { ReceiptsClient } from "./ReceiptsClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DistributorReceiptsPage() {
   const ctx = await requireDistributorEcosystemContext();
 

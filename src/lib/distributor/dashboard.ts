@@ -76,8 +76,8 @@ export async function getDistributorDashboardData(
       orderBy: [{ isSystem: "desc" }, { createdAt: "asc" }],
       select: { id: true, name: true, code: true },
     }),
-    listDistributorSalesData(organizationId),
-    listDistributorRetailerOrders(organizationId),
+    listDistributorSalesData(organizationId, { invoiceTake: 300 }),
+    listDistributorRetailerOrders(organizationId, { take: 100 }),
     prisma.inventoryBalance.findMany({
       where: {
         organizationId,

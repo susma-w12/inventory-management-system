@@ -288,6 +288,7 @@ function mapRetailerRows(
 
 export async function listDistributorSalesData(
   organizationId: string,
+  options: { invoiceTake?: number } = {},
 ): Promise<DistributorSalesLedgerData> {
   const [invoiceRows, retailerRows, stockData] = await Promise.all([
     prisma.invoice.findMany({
@@ -296,6 +297,7 @@ export async function listDistributorSalesData(
         status: "CONFIRMED",
       },
       orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
+      take: options.invoiceTake,
       select: {
         id: true,
         invoiceNumber: true,

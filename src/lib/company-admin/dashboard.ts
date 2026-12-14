@@ -129,6 +129,8 @@ export async function getCompanyAdminDashboardData(
         requestedDate: { gte: sixMonthsAgo },
         status: { notIn: ["REJECTED", "CANCELLED"] },
       },
+      orderBy: [{ requestedDate: "desc" }, { createdAt: "desc" }],
+      take: 500,
       include: {
         lines: { select: { orderedCases: true } },
       },
@@ -161,6 +163,8 @@ export async function getCompanyAdminDashboardData(
               status: "CONFIRMED",
               invoiceDate: { gte: sixMonthsAgo },
             },
+            orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
+            take: 500,
             include: {
               lines: { select: { cases: true } },
             },

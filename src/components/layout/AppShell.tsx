@@ -4,6 +4,7 @@ import React from "react";
 import { SidebarProvider, useSidebar } from "./SidebarContext";
 import { Sidebar, SidebarProps } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { NavigationFeedback, PagePendingSkeleton } from "./NavigationFeedback";
 import { cn } from "@/lib/utils";
 
 interface AppShellProps extends SidebarProps {
@@ -41,10 +42,13 @@ function AppShellInner({
         <Topbar />
 
         {/* Page Content Container - 24px padding */}
-        <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
+        <main className="relative flex-1 p-6 max-w-7xl w-full mx-auto">
           {children}
+          <PagePendingSkeleton />
         </main>
       </div>
+
+      <NavigationFeedback />
     </div>
   );
 }

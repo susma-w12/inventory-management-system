@@ -1,5 +1,6 @@
 import React from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { LiveRefresh } from "@/components/layout/LiveRefresh";
 import { AuthUserProvider } from "@/components/auth/AuthUserContext";
 import { requireAuth } from "@/lib/auth/session";
 
@@ -19,6 +20,7 @@ export default async function DistributorLayout({
   return (
     <AuthUserProvider user={user}>
       <AppShell>{children}</AppShell>
+      <LiveRefresh />
     </AuthUserProvider>
   );
 }

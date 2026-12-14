@@ -227,27 +227,26 @@ export async function requireAuth(allowedRoles?: UserRole[]): Promise<AuthUserPr
   return ctx.user;
 }
 
+/** The error answer for an API route: 401 when signed out, 403 otherwise. */
+export function apiAuthFailure(ctx: AuthContext): NextResponse {
+  if (!ctx.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  return NextResponse.json(
+    { error: "Account is not active or verified", reason: ctx.reason },
+    { status: 403 }
+  );
+}
+
 export async function requireApiAuth(allowedRoles?: UserRole[]): Promise<
   | { ok: true; user: AuthUserProfile }
   | { ok: false; response: NextResponse }
 > {
   const ctx = await getAuthContext();
 
-  if (!ctx.authenticated) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
-    };
-  }
-
   if (ctx.reason !== "OK" || !ctx.user) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Account is not active or verified", reason: ctx.reason },
-        { status: 403 }
-      ),
-    };
+    return { ok: false, response: apiAuthFailure(ctx) };
   }
 
   if (allowedRoles && !allowedRoles.includes(ctx.user.role)) {

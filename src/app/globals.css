@@ -36,6 +36,23 @@ body {
   font-feature-settings: "rlig" 1, "calt" 1;
 }
 
+/* Indeterminate bar shown as soon as a page navigation starts */
+@keyframes nav-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  60% {
+    transform: translateX(160%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.nav-progress-bar {
+  animation: nav-progress 1.2s ease-in-out infinite;
+}
+
 /* Custom scrollbar for fixed sidebar and tables */
 ::-webkit-scrollbar {
   width: 5px;

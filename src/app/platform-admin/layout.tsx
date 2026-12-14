@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { AuthUserProvider } from "@/components/auth/AuthUserContext";
 import { PlatformAdminShell } from "@/components/platform-admin/PlatformAdminShell";
+import { LiveRefresh } from "@/components/layout/LiveRefresh";
 
 export const metadata = {
   title: "Platform Admin - INSTOCK",
@@ -29,6 +30,7 @@ export default async function PlatformAdminLayout({
       <PlatformAdminShell pendingApplicationsCount={pendingApplicationsCount}>
         {children}
       </PlatformAdminShell>
+      <LiveRefresh />
     </AuthUserProvider>
   );
 }

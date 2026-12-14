@@ -393,6 +393,7 @@ model User {
   @@unique([id, organizationId])
   @@unique([organizationId, employeeCode])
   @@index([organizationId, role, status])
+  @@index([organizationId, updatedAt])
 }
 
 model UserWarehouseScope {
@@ -408,6 +409,7 @@ model UserWarehouseScope {
   @@unique([userId, warehouseId])
   @@index([organizationId, userId])
   @@index([warehouseId])
+  @@index([organizationId, createdAt])
 }
 
 model UserInvitation {
@@ -437,6 +439,7 @@ model UserInvitation {
 
   @@index([organizationId, status])
   @@index([email, status])
+  @@index([organizationId, updatedAt])
 }
 
 // ============================================================================
@@ -481,6 +484,8 @@ model CompanyDistributorConnection {
   @@index([companyId, distributorId, status])
   @@index([distributorId, status])
   @@index([companyId, status])
+  @@index([companyId, updatedAt])
+  @@index([distributorId, updatedAt])
 }
 
 // ============================================================================
@@ -503,6 +508,7 @@ model Category {
   @@unique([id, organizationId])
   @@unique([organizationId, code])
   @@index([organizationId, status])
+  @@index([organizationId, updatedAt])
 }
 
 model UnitOfMeasurement {
@@ -522,6 +528,7 @@ model UnitOfMeasurement {
   @@unique([organizationId, symbol])
   @@unique([organizationId, name])
   @@index([organizationId, isActive])
+  @@index([organizationId, updatedAt])
 }
 
 model Product {
@@ -548,6 +555,7 @@ model Product {
   @@unique([id, organizationId])
   @@index([organizationId, status])
   @@index([sourceProductId])
+  @@index([organizationId, updatedAt])
 }
 
 model ProductVariant {
@@ -598,6 +606,7 @@ model ProductVariant {
   @@index([organizationId, barcode])
   @@index([productId])
   @@index([sourceVariantId])
+  @@index([organizationId, updatedAt])
 }
 
 model VariantUnit {
@@ -637,6 +646,8 @@ model ProductShare {
   @@index([distributorId, isActive])
   @@index([companyId, productId])
   @@index([variantId])
+  @@index([companyId, updatedAt])
+  @@index([distributorId, updatedAt])
 }
 
 model DistributorProductLink {
@@ -660,6 +671,8 @@ model DistributorProductLink {
   @@unique([distributorId, distributorVariantId, companyVariantId])
   @@index([companyId, companyVariantId])
   @@index([distributorId, isActive])
+  @@index([companyId, updatedAt])
+  @@index([distributorId, updatedAt])
 }
 
 model Batch {
@@ -688,6 +701,7 @@ model Batch {
   @@unique([id, organizationId, variantId])
   @@unique([organizationId, variantId, batchCode])
   @@index([organizationId, expiryDate])
+  @@index([organizationId, updatedAt])
 }
 
 // ============================================================================
@@ -731,6 +745,7 @@ model Warehouse {
   @@unique([id, organizationId])
   @@unique([organizationId, code])
   @@index([organizationId, type, status])
+  @@index([organizationId, updatedAt])
 }
 
 model InventoryBalance {
@@ -753,6 +768,7 @@ model InventoryBalance {
   @@unique([warehouseId, variantId, batchId])
   @@index([organizationId, variantId])
   @@index([organizationId, warehouseId])
+  @@index([organizationId, updatedAt])
 }
 
 model StockMovement {
@@ -811,6 +827,7 @@ model StockMovement {
   @@index([stockTransferId])
   @@index([adjustmentRequestId])
   @@index([purchaseOrderId])
+  @@index([organizationId, createdAt])
 }
 
 model StockCount {
@@ -834,6 +851,7 @@ model StockCount {
   createdBy           User           @relation("StockCountCreatedBy", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
 
   @@index([organizationId, warehouseId, asOfDate])
+  @@index([organizationId, createdAt])
 }
 
 model StockAdjustmentRequest {
@@ -864,6 +882,7 @@ model StockAdjustmentRequest {
 
   @@unique([id, organizationId])
   @@index([organizationId, status])
+  @@index([organizationId, updatedAt])
 }
 
 // ============================================================================
@@ -907,6 +926,8 @@ model PurchaseOrder {
   @@index([sellerOrganizationId, status])
   @@index([buyerOrganizationId, status])
   @@index([connectionId])
+  @@index([buyerOrganizationId, updatedAt])
+  @@index([sellerOrganizationId, updatedAt])
 }
 
 model PurchaseOrderLine {
@@ -975,6 +996,8 @@ model Dispatch {
   @@index([senderOrganizationId, status])
   @@index([purchaseOrderId])
   @@index([connectionId])
+  @@index([senderOrganizationId, updatedAt])
+  @@index([receiverOrganizationId, updatedAt])
 }
 
 model DispatchLine {
@@ -1034,6 +1057,7 @@ model GoodsReceipt {
   @@index([receiverOrganizationId, receivedDate])
   @@index([dispatchId])
   @@index([purchaseOrderId])
+  @@index([receiverOrganizationId, updatedAt])
 }
 
 model GoodsReceiptLine {
@@ -1089,6 +1113,7 @@ model StockTransfer {
   @@unique([id, organizationId])
   @@unique([organizationId, transferNumber])
   @@index([organizationId, status])
+  @@index([organizationId, updatedAt])
 }
 
 model StockTransferLine {
@@ -1130,6 +1155,7 @@ model Beat {
   @@unique([id, organizationId])
   @@unique([organizationId, code])
   @@index([organizationId, status])
+  @@index([organizationId, updatedAt])
 }
 
 model SalesmanProfile {
@@ -1150,6 +1176,7 @@ model SalesmanProfile {
   @@unique([userId, organizationId])
   @@unique([organizationId, salesmanCode])
   @@index([organizationId, activityStatus])
+  @@index([organizationId, updatedAt])
 }
 
 model SalesmanBeatAssignment {
@@ -1199,6 +1226,7 @@ model Retailer {
   @@index([organizationId, status])
   @@index([organizationId, beatId])
   @@index([organizationId, assignedSalesmanId])
+  @@index([organizationId, updatedAt])
 }
 
 // Salesman-submitted Retailer Order: does NOT reduce stock until confirmed on an Invoice
@@ -1230,6 +1258,7 @@ model RetailerOrder {
   @@index([organizationId, status, orderDate])
   @@index([organizationId, retailerId])
   @@index([salesmanId, orderDate])
+  @@index([organizationId, updatedAt])
 }
 
 model RetailerOrderLine {
@@ -1288,6 +1317,7 @@ model Invoice {
   @@unique([organizationId, confirmationIdempotencyKey])
   @@index([organizationId, status, invoiceDate])
   @@index([retailerId])
+  @@index([organizationId, updatedAt])
 }
 
 model InvoiceLine {
@@ -1334,6 +1364,7 @@ model Notification {
   user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead, createdAt])
+  @@index([userId, createdAt])
 }
 
 model AuditLog {

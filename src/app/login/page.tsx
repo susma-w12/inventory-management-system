@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -39,6 +39,8 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  const redirectTimer = useRef<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(
     getErrorBanner(errorParam),
   );
@@ -48,11 +50,21 @@ function LoginForm() {
       : null,
   );
 
+  useEffect(() => {
+    return () => {
+      if (redirectTimer.current !== null) {
+        window.clearTimeout(redirectTimer.current);
+      }
+    };
+  }, []);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setInfoMessage(null);
     setLoading(true);
+
+    let redirectTo = "/";
 
     try {
       const response = await fetch("/api/auth/login", {
@@ -69,19 +81,49 @@ function LoginForm() {
 
       if (!response.ok) {
         setErrorMessage(data.error || "Sign in failed.");
+        setLoading(false);
         return;
       }
 
-      router.push(data.redirectTo || "/");
+      redirectTo = data.redirectTo || "/";
     } catch {
       setErrorMessage("Network error while signing in. Please try again.");
-    } finally {
       setLoading(false);
+      return;
     }
+
+    // Sign in worked. Keep the "Signing In" state and cover the form, so the
+    // user never sees the sign-in form again while the dashboard loads.
+    setRedirecting(true);
+    router.replace(redirectTo);
+
+    // Safety net: if the client-side navigation does not finish, load the
+    // dashboard with a full page request instead.
+    redirectTimer.current = window.setTimeout(() => {
+      window.location.replace(redirectTo);
+    }, 15000);
   };
 
   return (
     <div className="min-h-screen bg-[#F0F1F9] text-[#162B4C] flex items-center justify-center p-4">
+      {redirecting && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-50 bg-[#F0F1F9] flex flex-col items-center justify-center gap-4 px-6 text-center"
+        >
+          <Loader2 className="w-8 h-8 animate-spin text-[#162B4C]" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-[#162B4C]">
+              Signing you in...
+            </p>
+            <p className="text-xs text-[#64748B]">
+              Loading your dashboard. Please wait.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="w-full max-w-[400px] bg-[#FCFBFD] border border-[#E2E5EF] rounded-xl shadow-sm p-6 sm:p-8">
         <div className="mb-6 text-center">
           <h1 className="font-[family-name:var(--font-brand)] text-3xl tracking-wide text-[#EA580C]">
@@ -176,7 +218,7 @@ function LoginForm() {
 
             <Button
               type="submit"
-              disabled={loading}
+              disabled={loading || redirecting}
               className="w-full h-10 bg-[#162B4C] hover:bg-[#1e3a66] text-white font-semibold"
             >
               {loading ? (

@@ -23,12 +23,14 @@ function mapOrderStatus(
 
 export async function listDistributorRetailerOrders(
   organizationId: string,
+  options: { take?: number } = {},
 ): Promise<DistributorRetailerOrderItem[]> {
   const rows = await prisma.retailerOrder.findMany({
     where: {
       organizationId,
     },
     orderBy: [{ orderDate: "desc" }, { createdAt: "desc" }],
+    take: options.take,
     select: {
       id: true,
       orderNumber: true,

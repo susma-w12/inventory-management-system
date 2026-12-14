@@ -3,6 +3,10 @@
 import React from "react";
 import { SidebarProvider, useSidebar } from "@/components/layout/SidebarContext";
 import { Topbar } from "@/components/layout/Topbar";
+import {
+  NavigationFeedback,
+  PagePendingSkeleton,
+} from "@/components/layout/NavigationFeedback";
 import { PlatformAdminSidebar } from "./PlatformAdminSidebar";
 import { cn } from "@/lib/utils";
 
@@ -29,10 +33,13 @@ function PlatformAdminShellInner({
       >
         <Topbar />
 
-        <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
+        <main className="relative flex-1 p-6 max-w-7xl w-full mx-auto">
           {children}
+          <PagePendingSkeleton />
         </main>
       </div>
+
+      <NavigationFeedback />
     </div>
   );
 }

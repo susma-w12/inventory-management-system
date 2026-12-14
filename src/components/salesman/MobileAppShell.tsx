@@ -16,6 +16,10 @@ import {
   LogOut,
 } from "lucide-react";
 import { OrganizationLogoBadge } from "@/components/layout/OrganizationLogoBadge";
+import {
+  NavigationFeedback,
+  PagePendingSkeleton,
+} from "@/components/layout/NavigationFeedback";
 import { cn } from "@/lib/utils";
 
 export interface MobileAppShellProfile {
@@ -336,9 +340,12 @@ export function MobileAppShell({
       </header>
 
       {/* Main Content Area (Full available width on desktop, mobile-padded on small screens) */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 pt-4 pb-24 md:p-6 md:pb-10">
+      <main className="relative flex-1 w-full max-w-7xl mx-auto px-4 pt-4 pb-24 md:p-6 md:pb-10">
         {children}
+        <PagePendingSkeleton />
       </main>
+
+      <NavigationFeedback />
 
       {/* Mobile Fixed Bottom Navigation (< 768px) */}
       <nav

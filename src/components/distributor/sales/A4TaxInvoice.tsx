@@ -2,6 +2,7 @@
 
 import React from "react";
 import { numberToWords } from "@/lib/numberToWords";
+import type { PrintIssuer } from "@/lib/print-issuer";
 
 export interface A4InvoiceLineItem {
   variantId?: string;
@@ -33,6 +34,7 @@ export interface A4InvoiceProps {
   subtotalNPR?: number;
   vatRate?: number; // defaults to 0.13 (13%)
   showVatBreakdown?: boolean;
+  issuer?: PrintIssuer;
 }
 
 export function A4TaxInvoice({
@@ -50,7 +52,17 @@ export function A4TaxInvoice({
   remarks,
   items,
   vatRate = 0.13,
+  issuer,
 }: A4InvoiceProps) {
+  const issuerName = issuer?.name || "Distributor";
+  const issuerAddress = issuer?.address || issuer?.city || "";
+  const issuerContact = [
+    issuer?.phone ? `Tel: ${issuer.phone}` : null,
+    issuer?.email ? `Email: ${issuer.email}` : null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+  const godownName = issuer?.godownName || "Main Godown";
   // Calculations
   const calculatedSubtotal = items.reduce((sum, item) => {
     const itemTotal = item.lineTotalNPR ?? item.cases * item.unitPriceNPR;
@@ -72,19 +84,19 @@ export function A4TaxInvoice({
         {/* Left: Distributor Corporate & Godown Details */}
         <div className="space-y-1 max-w-[420px]">
           <div className="text-lg font-bold text-slate-900 tracking-tight uppercase">
-            Kathmandu Suppliers Pvt. Ltd.
+            {issuerName}
           </div>
           <p className="text-[11px] font-medium text-slate-700">
-            Authorized FMCG Distribution &bull; Teku Godown Facility
+            Authorized FMCG Distribution &bull; {godownName} Facility
           </p>
           <div className="text-[11px] text-slate-600 leading-normal">
-            <div>Teku Marg, Ward No. 12, Kathmandu, Nepal</div>
-            <div>Tel: +977-1-4261890 &bull; Email: billing@ktmsuppliers.com.np</div>
+            {issuerAddress ? <div>{issuerAddress}</div> : null}
+            {issuerContact ? <div>{issuerContact}</div> : null}
           </div>
           <div className="pt-1 text-[11px]">
             <span className="font-semibold text-slate-800">Distributor PAN / VAT:</span>{" "}
             <span className="font-mono font-bold tracking-wider text-slate-900">
-              302194821
+              {issuer?.panVat || "—"}
             </span>
           </div>
         </div>
@@ -120,7 +132,7 @@ export function A4TaxInvoice({
               )}
 
               <span className="text-slate-500 font-medium">Dispatch:</span>
-              <span className="text-slate-700 font-mono">WH-DWH-01 (Teku)</span>
+              <span className="text-slate-700 font-mono">{godownName}</span>
             </div>
           </div>
         </div>
@@ -142,9 +154,9 @@ export function A4TaxInvoice({
                 Proprietor: <span className="font-medium">{proprietorName}</span>
               </div>
             )}
-            <div className="text-[11px] text-slate-600">
-              Address: {address || "Kathmandu Territory"}
-            </div>
+            {address ? (
+              <div className="text-[11px] text-slate-600">Address: {address}</div>
+            ) : null}
             {phone && (
               <div className="text-[11px] text-slate-600 font-mono">
                 Phone: {phone}
@@ -287,8 +299,13 @@ export function A4TaxInvoice({
           <div className="text-[10px] text-slate-500 space-y-0.5 leading-normal">
             <p className="font-semibold text-slate-700">Declarations &amp; Terms:</p>
             <p>1. Goods received in sound condition and sealed packaging.</p>
-            <p>2. Teku Godown stock physically dispatched against this receipt.</p>
-            <p>3. Subject to Kathmandu jurisdiction. E. &amp; O.E.</p>
+            <p>
+              2. {godownName} stock physically dispatched against this receipt.
+            </p>
+            <p>
+              3. Subject to {issuer?.territory || "Nepal"} jurisdiction. E. &amp;
+              O.E.
+            </p>
           </div>
         </div>
 
@@ -330,10 +347,10 @@ export function A4TaxInvoice({
 
         <div className="space-y-1 flex flex-col items-end">
           <div className="border-t border-slate-300 pt-2 w-52 text-center font-medium">
-            For Kathmandu Suppliers Pvt. Ltd.
+            For {issuerName}
           </div>
           <div className="text-[10px] text-slate-400 text-center w-52">
-            Authorized Signatory &bull; Teku Godown
+            Authorized Signatory &bull; {godownName}
           </div>
         </div>
       </div>

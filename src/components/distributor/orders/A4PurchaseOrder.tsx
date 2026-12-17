@@ -2,6 +2,7 @@
 
 import React from "react";
 import { numberToWords } from "@/lib/numberToWords";
+import type { PrintIssuer } from "@/lib/print-issuer";
 
 export interface A4PurchaseOrderLineItem {
   variantId?: string;
@@ -24,6 +25,7 @@ export interface A4PurchaseOrderProps {
   remarks?: string;
   items: A4PurchaseOrderLineItem[];
   vatRate?: number;
+  issuer?: PrintIssuer;
 }
 
 export function A4PurchaseOrder({
@@ -38,7 +40,16 @@ export function A4PurchaseOrder({
   remarks,
   items,
   vatRate = 0.13,
+  issuer,
 }: A4PurchaseOrderProps) {
+  const issuerName = issuer?.name || "Distributor";
+  const issuerAddress = issuer?.address || issuer?.city || "";
+  const issuerContact = [
+    issuer?.phone ? `Tel: ${issuer.phone}` : null,
+    issuer?.email ? `Email: ${issuer.email}` : null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
   const calculatedSubtotal = items.reduce((sum, item) => {
     const rowTotal = item.lineTotalNPR ?? item.cases * item.unitPriceNPR;
     return sum + (isNaN(rowTotal) ? 0 : rowTotal);
@@ -59,18 +70,21 @@ export function A4PurchaseOrder({
         {/* Left: Distributor Corporate Details */}
         <div className="space-y-1 max-w-[400px]">
           <div className="text-lg font-bold text-slate-900 tracking-tight uppercase">
-            Kathmandu Suppliers Pvt. Ltd.
+            {issuerName}
           </div>
           <p className="text-[11px] font-medium text-slate-700">
-            Authorized FMCG Distributor &bull; Kathmandu Valley Territory
+            Authorized FMCG Distributor
+            {issuer?.territory ? ` • ${issuer.territory}` : ""}
           </p>
           <div className="text-[11px] text-slate-600 leading-normal">
-            <div>Teku Marg, Ward No. 12, Kathmandu, Nepal</div>
-            <div>Tel: +977-1-4261890 &bull; Email: orders@ktmsuppliers.com.np</div>
+            {issuerAddress ? <div>{issuerAddress}</div> : null}
+            {issuerContact ? <div>{issuerContact}</div> : null}
           </div>
           <div className="pt-0.5 text-[11px]">
             <span className="text-slate-500">Distributor PAN / VAT: </span>
-            <span className="font-mono font-bold text-slate-900">302194821</span>
+            <span className="font-mono font-bold text-slate-900">
+              {issuer?.panVat || "—"}
+            </span>
           </div>
         </div>
 
@@ -318,7 +332,7 @@ export function A4PurchaseOrder({
             Prepared By: Billing Clerk
           </div>
           <div className="text-[10px] text-slate-400 text-center w-48">
-            Kathmandu Suppliers Pvt. Ltd.
+            {issuerName}
           </div>
         </div>
 

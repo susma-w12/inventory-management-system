@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyUserIds } from "@/lib/notifications";
 import type { Prisma, RecordStatus } from "@/generated/prisma/client";
 import type { Retailer } from "@/types";
 
@@ -35,9 +36,17 @@ export interface DistributorRetailerBeatOption {
   area: string | null;
 }
 
+export interface DistributorRetailerSalesmanOption {
+  id: string;
+  fullName: string;
+  beatIds: string[];
+  beatNames: string[];
+}
+
 export interface DistributorRetailersData {
   retailers: DistributorRetailerItem[];
   beats: DistributorRetailerBeatOption[];
+  salesmen: DistributorRetailerSalesmanOption[];
   nextAutoCodeIndex: number;
   nextAutoCode: string;
 }
@@ -51,6 +60,8 @@ export interface CreateDistributorRetailerInput {
   landmark?: string;
   panVat?: string;
   status?: "active" | "inactive";
+  /** Salesman who covers this route. Leave empty to keep the outlet unassigned. */
+  salesmanId?: string | null;
 }
 
 export interface UpdateDistributorRetailerInput {
@@ -62,6 +73,11 @@ export interface UpdateDistributorRetailerInput {
   landmark?: string;
   panVat?: string;
   status?: "active" | "inactive";
+  /**
+   * Salesman who covers this route. Omit to keep the current salesman,
+   * send null or an empty string to remove the assignment.
+   */
+  salesmanId?: string | null;
 }
 
 export interface ImportDistributorRetailerRowInput {
@@ -252,13 +268,64 @@ async function resolveBeatForDistributorRetailer(
 }
 
 /**
+ * Checks that a salesman exists, is active, and covers the given route.
+ * Retailer assignment is manual, so two salesmen on one route stay separate.
+ */
+async function resolveSalesmanForRetailerRoute(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  beatId: string,
+  salesmanId: string
+): Promise<RetailerServiceResult<string>> {
+  const salesman = await tx.user.findFirst({
+    where: {
+      id: salesmanId,
+      organizationId,
+      role: "SALESMAN",
+      status: "ACTIVE",
+    },
+    select: {
+      id: true,
+      beatAssignments: {
+        where: { beatId },
+        select: { id: true },
+      },
+      salesmanProfile: {
+        select: { assignedBeatId: true },
+      },
+    },
+  });
+
+  if (!salesman) {
+    return {
+      ok: false,
+      error: "Selected salesman was not found or is not active.",
+    };
+  }
+
+  const coversRoute =
+    salesman.beatAssignments.length > 0 ||
+    salesman.salesmanProfile?.assignedBeatId === beatId;
+
+  if (!coversRoute) {
+    return {
+      ok: false,
+      error:
+        "The selected salesman does not work on this route. Please pick a salesman for this route.",
+    };
+  }
+
+  return { ok: true, data: salesman.id };
+}
+
+/**
  * Fetches all retailers, active beats, invoice summaries, and salesman assignments
  * for a distributor organization.
  */
 export async function listDistributorRetailersData(
   organizationId: string
 ): Promise<DistributorRetailersData> {
-  const [retailers, beats] = await Promise.all([
+  const [retailers, beats, salesmanRows] = await Promise.all([
     prisma.retailer.findMany({
       where: { organizationId },
       orderBy: [{ createdAt: "desc" }, { code: "asc" }],
@@ -315,7 +382,57 @@ export async function listDistributorRetailersData(
         area: true,
       },
     }),
+    prisma.user.findMany({
+      where: {
+        organizationId,
+        role: "SALESMAN",
+        status: "ACTIVE",
+      },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        salesmanProfile: {
+          select: {
+            assignedBeat: {
+              select: { id: true, name: true },
+            },
+          },
+        },
+        beatAssignments: {
+          where: { beat: { status: "ACTIVE" } },
+          select: {
+            beat: { select: { id: true, name: true } },
+          },
+        },
+      },
+    }),
   ]);
+
+  const salesmen: DistributorRetailerSalesmanOption[] = salesmanRows.map((s) => {
+    const beatMap = new Map<string, string>();
+    if (s.salesmanProfile?.assignedBeat) {
+      beatMap.set(
+        s.salesmanProfile.assignedBeat.id,
+        s.salesmanProfile.assignedBeat.name
+      );
+    }
+    for (const assignment of s.beatAssignments) {
+      beatMap.set(assignment.beat.id, assignment.beat.name);
+    }
+    const fullName = [s.firstName, s.lastName]
+      .filter((part) => part && part !== "-")
+      .join(" ")
+      .trim();
+    return {
+      id: s.id,
+      fullName: fullName || s.email,
+      beatIds: Array.from(beatMap.keys()),
+      beatNames: Array.from(beatMap.values()),
+    };
+  });
 
   let maxCodeNum = 0;
   for (const row of retailers) {
@@ -383,6 +500,7 @@ export async function listDistributorRetailersData(
   return {
     retailers: mappedRetailers,
     beats,
+    salesmen,
     nextAutoCodeIndex,
     nextAutoCode,
   };
@@ -413,6 +531,7 @@ export async function createDistributorRetailer(params: {
   const status = toRecordStatus(input.status);
 
   try {
+    let resolvedSalesmanId: string | null = null;
     const created = await prisma.$transaction(async (tx) => {
       const beatRes = await resolveBeatForDistributorRetailer(
         tx,
@@ -421,6 +540,22 @@ export async function createDistributorRetailer(params: {
       );
       if (!beatRes.ok) {
         throw new Error(beatRes.error);
+      }
+
+      // A route can have more than one salesman, so the assignment is a choice,
+      // not a guess. Leave it empty when no salesman is picked.
+      const requestedSalesmanId = normalizeText(input.salesmanId);
+      if (requestedSalesmanId) {
+        const salesmanRes = await resolveSalesmanForRetailerRoute(
+          tx,
+          organizationId,
+          beatRes.data.id,
+          requestedSalesmanId
+        );
+        if (!salesmanRes.ok) {
+          throw new Error(salesmanRes.error);
+        }
+        resolvedSalesmanId = salesmanRes.data;
       }
 
       const nextNum = await getNextRetailerCodeNumber(tx, organizationId);
@@ -450,6 +585,12 @@ export async function createDistributorRetailer(params: {
             landmark,
             panVat,
             status,
+            ...(resolvedSalesmanId
+              ? {
+                  assignedSalesmanId: resolvedSalesmanId,
+                  assignedAt: new Date(),
+                }
+              : {}),
           },
           select: {
             id: true,
@@ -475,6 +616,17 @@ export async function createDistributorRetailer(params: {
         status,
       },
     });
+
+    if (resolvedSalesmanId) {
+      await notifyUserIds([resolvedSalesmanId], {
+        organizationId,
+        type: "SYSTEM",
+        title: "New retailer assigned",
+        message: `${created.name} (${created.code}) on ${beatName} is now in your route.`,
+        entityType: "RETAILER",
+        entityId: created.id,
+      });
+    }
 
     return { ok: true, data: created };
   } catch (err) {
@@ -513,6 +665,7 @@ export async function updateDistributorRetailer(params: {
   const rawPanVat = normalizeText(input.panVat);
   const panVat = rawPanVat && rawPanVat !== "N/A" ? rawPanVat : null;
   const status = toRecordStatus(input.status);
+  const requestedSalesmanId = normalizeText(input.salesmanId);
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
@@ -524,6 +677,7 @@ export async function updateDistributorRetailer(params: {
         select: {
           id: true,
           code: true,
+          assignedSalesmanId: true,
         },
       });
 
@@ -540,10 +694,39 @@ export async function updateDistributorRetailer(params: {
         throw new Error(beatRes.error);
       }
 
-      // Intentionally omit assignedSalesmanId and assignedAt to preserve Phase 7.2 assignments.
+      // The salesman is picked by the admin. An undefined value keeps the
+      // current salesman, an empty value removes it, and an id sets it after a
+      // route check.
+      let salesmanUpdate: {
+        assignedSalesmanId: string | null;
+        assignedAt: Date | null;
+      } | null = null;
+
+      if (input.salesmanId !== undefined) {
+        const requestedSalesmanId = normalizeText(input.salesmanId);
+        if (requestedSalesmanId) {
+          const salesmanRes = await resolveSalesmanForRetailerRoute(
+            tx,
+            organizationId,
+            beatRes.data.id,
+            requestedSalesmanId
+          );
+          if (!salesmanRes.ok) {
+            throw new Error(salesmanRes.error);
+          }
+          salesmanUpdate = {
+            assignedSalesmanId: salesmanRes.data,
+            assignedAt: new Date(),
+          };
+        } else {
+          salesmanUpdate = { assignedSalesmanId: null, assignedAt: null };
+        }
+      }
+
       return tx.retailer.update({
         where: { id: existing.id },
         data: {
+          ...(salesmanUpdate ?? {}),
           beatId: beatRes.data.id,
           name,
           proprietorName,
@@ -575,6 +758,17 @@ export async function updateDistributorRetailer(params: {
         status,
       },
     });
+
+    if (requestedSalesmanId) {
+      await notifyUserIds([requestedSalesmanId], {
+        organizationId,
+        type: "SYSTEM",
+        title: "Retailer assigned to you",
+        message: `${updated.name} (${updated.code}) on ${beatName} is now in your route.`,
+        entityType: "RETAILER",
+        entityId: updated.id,
+      });
+    }
 
     return { ok: true, data: updated };
   } catch (err) {

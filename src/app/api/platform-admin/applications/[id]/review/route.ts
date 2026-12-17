@@ -5,6 +5,7 @@ import { COMPANY_SETTINGS_CACHE_TAG } from "@/lib/company-admin/settings";
 import { requireApiAuth } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyUserIds } from "@/lib/notifications";
 import {
   sendCompanyApplicationApprovedEmail,
   sendCompanyApplicationInfoRequestedEmail,
@@ -423,6 +424,15 @@ export async function POST(
         notes: notes || null,
       },
       req: request,
+    });
+
+    await notifyUserIds([adminMeta.supabaseUserId!], {
+      organizationId: result.org.id,
+      type: "APPLICATION_STATUS",
+      title: "Company account approved",
+      message: `${result.org.name} is active. Sign in to start work.`,
+      entityType: "OrganizationApplication",
+      entityId: id,
     });
 
     await sendCompanyApplicationApprovedEmail({

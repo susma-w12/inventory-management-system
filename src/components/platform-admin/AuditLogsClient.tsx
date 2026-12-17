@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Search, Eye, ScrollText, Download, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { Sheet } from "@/components/ui/Sheet";
 
 export interface SerializedAuditLog {
@@ -204,20 +205,18 @@ export function AuditLogsClient({
           />
         </div>
 
-        <input
-          type="date"
+        <DateField
           value={fromDate}
-          onChange={(e) => setFromDate(e.target.value)}
-          aria-label="From date"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30"
+          onChange={setFromDate}
+          ariaLabel="From date"
+          className="w-36 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:ring-2 focus:ring-[#22A2EA]/30"
         />
 
-        <input
-          type="date"
+        <DateField
           value={toDate}
-          onChange={(e) => setToDate(e.target.value)}
-          aria-label="To date"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#22A2EA]/30"
+          onChange={setToDate}
+          ariaLabel="To date"
+          className="w-36 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:ring-2 focus:ring-[#22A2EA]/30"
         />
       </div>
 

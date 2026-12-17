@@ -5,6 +5,7 @@ import type {
 } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyOrganizationRoles } from "@/lib/notifications";
 
 export interface CompanyDistributorConnectionItem {
   connectionId: string;
@@ -209,6 +210,16 @@ export async function suspendCompanyDistributorConnection(params: {
     },
   });
 
+  await notifyOrganizationRoles({
+    organizationId: existing.distributor.id,
+    roles: ["DISTRIBUTOR_ADMIN"],
+    type: "SYSTEM",
+    title: "Connection suspended",
+    message: `Your connection was suspended. Reason: ${trimmedReason}`,
+    entityType: "CompanyDistributorConnection",
+    entityId: existing.id,
+  });
+
   return {
     ok: true,
     connection: mapConnectionRecord(params.organizationId, updated),
@@ -274,6 +285,16 @@ export async function reactivateCompanyDistributorConnection(params: {
       previousStatus: existing.status,
       newStatus: "ACTIVE",
     },
+  });
+
+  await notifyOrganizationRoles({
+    organizationId: existing.distributor.id,
+    roles: ["DISTRIBUTOR_ADMIN"],
+    type: "SYSTEM",
+    title: "Connection reactivated",
+    message: `Your connection was reactivated. You can order again.`,
+    entityType: "CompanyDistributorConnection",
+    entityId: existing.id,
   });
 
   return {

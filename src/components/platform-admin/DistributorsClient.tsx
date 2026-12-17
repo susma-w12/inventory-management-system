@@ -165,7 +165,7 @@ export function DistributorsClient({
           Distributors
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          View all distributor organizations across NEXORA, their parent company connections, and status.
+          View all distributor organizations across INSTOCK, their parent company connections, and status.
         </p>
       </div>
 

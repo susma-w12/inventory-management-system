@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AuthBackground } from "@/components/auth/AuthBackground";
 import {
   Building2,
   CheckCircle2,
@@ -510,9 +511,9 @@ export default function RegisterCompanyPage() {
 
   if (submittedApplicationId) {
     return (
-      <div className="min-h-screen bg-[#F0F1F9] px-4 py-10 sm:px-6">
+      <AuthBackground className="px-4 py-10 sm:px-6">
         <div className="mx-auto max-w-xl">
-          <div className="overflow-hidden rounded-2xl border border-[#E2E5EF] bg-[#FCFBFD] shadow-sm">
+          <div className="overflow-hidden rounded-2xl border border-[#E2E5EF] bg-[#FCFBFD]/95 backdrop-blur-sm shadow-md">
             <div className="border-b border-[#E2E5EF] bg-white px-6 py-6 text-center sm:px-8">
               <p className="font-[family-name:var(--font-brand)] text-xl tracking-wide text-[#EA580C]">
                 INSTOCK
@@ -563,14 +564,14 @@ export default function RegisterCompanyPage() {
             </div>
           </div>
         </div>
-      </div>
+      </AuthBackground>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F0F1F9] px-4 py-8 sm:px-6 sm:py-10">
+    <AuthBackground className="px-4 py-8 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-3xl">
-        <div className="overflow-hidden rounded-2xl border border-[#E2E5EF] bg-[#FCFBFD] shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-[#E2E5EF] bg-[#FCFBFD]/95 backdrop-blur-sm shadow-md">
           {/* Clean White Header */}
           <div className="border-b border-[#E2E5EF] bg-white px-6 py-6 sm:px-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1429,6 +1430,6 @@ export default function RegisterCompanyPage() {
           </div>
         </div>
       )}
-    </div>
+    </AuthBackground>
   );
 }

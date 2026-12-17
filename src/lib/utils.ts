@@ -107,6 +107,31 @@ export function formatTenantQuantity(
 }
 
 /**
+ * Date-only helpers.
+ * Business dates (invoice date, order date, dispatch date) are stored without
+ * a time of day. Build them from the Nepal calendar day, so an entry made
+ * early in the morning is not saved as the previous day (UTC shift).
+ */
+export function nepalTodayDate(): Date {
+  const iso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kathmandu",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  return new Date(`${iso}T00:00:00.000Z`);
+}
+
+/** Parse a YYYY-MM-DD string into a UTC-midnight date. Returns null if invalid. */
+export function parseIsoDateOnly(value: string): Date | null {
+  const trimmed = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  const date = new Date(`${trimmed}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().slice(0, 10) === trimmed ? date : null;
+}
+
+/**
  * Format ISO date string into readable Nepal business date
  */
 export function formatNepalDate(

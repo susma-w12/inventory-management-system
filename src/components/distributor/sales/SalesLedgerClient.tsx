@@ -710,6 +710,7 @@ function SalesLedgerInner({ initialData }: SalesLedgerClientProps) {
         onClose={() => setSelectedInvoice(null)}
         retailers={initialData.activeRetailers}
         stockOptions={initialData.stockOptions}
+        issuer={initialData.distributor}
       />
 
       {/* Upgraded Create Invoice Modal */}

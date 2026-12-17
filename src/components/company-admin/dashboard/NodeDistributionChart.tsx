@@ -64,6 +64,13 @@ export function NodeDistributionChart({
 
   const totalSum = data.reduce((acc, d) => acc + d.value, 0);
   const displayTotal = totalValue !== undefined ? totalValue : totalSum;
+  const totalCases = data.reduce(
+    (acc, d) => acc + (Number(d.cases.replace(/[^0-9.-]/g, "")) || 0),
+    0,
+  );
+  const stockedNodeCount = data.filter((d) => d.value > 0).length;
+  const percentOfTotal = (value: number) =>
+    totalSum > 0 ? ((value / totalSum) * 100).toFixed(1) : "0.0";
 
   return (
     <div className="h-[310px] rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between">
@@ -129,7 +136,7 @@ export function NodeDistributionChart({
                       {formatNPR(hoveredNode.value)}
                     </span>
                     <span className="text-[10.5px] font-medium text-slate-500 mt-1">
-                      {((hoveredNode.value / totalSum) * 100).toFixed(1)}% • {hoveredNode.cases}
+                      {percentOfTotal(hoveredNode.value)}% • {hoveredNode.cases}
                     </span>
                   </>
                 ) : (
@@ -141,7 +148,7 @@ export function NodeDistributionChart({
                       {formatNPR(displayTotal)}
                     </span>
                     <span className="text-[11px] text-slate-400 mt-1 font-medium">
-                      6,600 Cases
+                      {totalCases.toLocaleString()} Cases
                     </span>
                   </>
                 )}
@@ -157,7 +164,7 @@ export function NodeDistributionChart({
         {/* Breakdown Legend List */}
         <div className="sm:col-span-7 space-y-2">
           {data.map((node) => {
-            const percent = ((node.value / totalSum) * 100).toFixed(1);
+            const percent = percentOfTotal(node.value);
             const isHovered = hoveredNode?.id === node.id;
 
             return (
@@ -197,8 +204,12 @@ export function NodeDistributionChart({
 
       {/* FOOTER */}
       <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <span>3 Node Levels Operational</span>
-        <span className="font-medium text-slate-700">Birgunj Central Hub</span>
+        <span>
+          {stockedNodeCount} of {data.length} Node Levels Stocked
+        </span>
+        <span className="font-medium text-slate-700">
+          {totalCases.toLocaleString()} Cases Total
+        </span>
       </div>
     </div>
   );

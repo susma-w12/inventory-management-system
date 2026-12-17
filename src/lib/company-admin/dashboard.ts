@@ -172,6 +172,36 @@ export async function getCompanyAdminDashboardData(
         ])
       : [[], []];
 
+  // Dispatches that are still on the road to a distributor. They belong in
+  // the in-transit aging table next to internal stock transfers.
+  const inTransitDispatchStatuses = [
+    "IN_TRANSIT",
+    "PARTIALLY_RECEIVED",
+  ] as const;
+  const [inTransitDispatchCount, inTransitDispatchRows] = await Promise.all([
+    prisma.dispatch.count({
+      where: {
+        senderOrganizationId: organizationId,
+        status: { in: [...inTransitDispatchStatuses] },
+      },
+    }),
+    prisma.dispatch.findMany({
+      where: {
+        senderOrganizationId: organizationId,
+        status: { in: [...inTransitDispatchStatuses] },
+      },
+      orderBy: { dispatchDate: "asc" },
+      take: 10,
+      select: {
+        id: true,
+        challanNumber: true,
+        dispatchDate: true,
+        fromWarehouse: { select: { name: true } },
+        receiverOrganization: { select: { name: true } },
+      },
+    }),
+  ]);
+
   // 1. Node Distribution & Network Stock Totals
   let centralValue = 0;
   let centralCases = 0;
@@ -183,6 +213,13 @@ export async function getCompanyAdminDashboardData(
   const actionRequired: CompanyActionRequiredRow[] = [];
 
   for (const bal of companyBalances) {
+    // In-transit stock is held by dispatches, not by an on-hand node.
+    // Counting it here double-counts network stock and raises false
+    // low-stock alerts for the system in-transit warehouse.
+    if (bal.warehouse.type === "IN_TRANSIT") {
+      continue;
+    }
+
     const avail = Math.max(0, Number(bal.quantityBase) - Number(bal.reservedBase));
     totalNetworkUnits += avail;
     const { caseFactor } = resolveCaseFactor(bal.variant.units);
@@ -277,27 +314,57 @@ export async function getCompanyAdminDashboardData(
     },
   ];
 
-  // 2. In-Transit Aging
-  const inTransitAging: CompanyInTransitAgingRow[] = activeTransfers.map((t) => {
-    const days = Math.max(
-      0,
-      Math.floor(
-        (now.getTime() - t.transferDate.getTime()) / (1000 * 60 * 60 * 24),
-      ),
-    );
-    return {
-      id: t.transferNumber,
-      route: `${t.fromWarehouse.name} → ${t.toWarehouse.name}`,
-      date: t.transferDate.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-      }),
-      days,
-      status: days > opSettings.transferAgingDays ? "delayed" : "normal",
-    };
-  });
+  // 2. In-Transit Aging (internal stock transfers + dispatches on the road)
+  const transferAgingRows: CompanyInTransitAgingRow[] = activeTransfers.map(
+    (t) => {
+      const days = Math.max(
+        0,
+        Math.floor(
+          (now.getTime() - t.transferDate.getTime()) / (1000 * 60 * 60 * 24),
+        ),
+      );
+      return {
+        id: t.transferNumber,
+        route: `${t.fromWarehouse.name} → ${t.toWarehouse.name}`,
+        date: t.transferDate.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        }),
+        days,
+        status: days > opSettings.transferAgingDays ? "delayed" : "normal",
+      };
+    },
+  );
+
+  const dispatchAgingRows: CompanyInTransitAgingRow[] = inTransitDispatchRows.map(
+    (d) => {
+      const days = Math.max(
+        0,
+        Math.floor(
+          (now.getTime() - d.dispatchDate.getTime()) / (1000 * 60 * 60 * 24),
+        ),
+      );
+      return {
+        id: d.challanNumber,
+        route: `${d.fromWarehouse.name} → ${d.receiverOrganization.name}`,
+        date: d.dispatchDate.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "UTC",
+        }),
+        days,
+        status: days > opSettings.transferAgingDays ? "delayed" : "normal",
+      };
+    },
+  );
+
+  const inTransitAging: CompanyInTransitAgingRow[] = [
+    ...transferAgingRows,
+    ...dispatchAgingRows,
+  ].sort((a, b) => b.days - a.days);
 
   // 3. Monthly Primary vs Secondary Sales Comparison (6 months)
   const salesComparison: SalesComparisonData[] = [];
@@ -362,7 +429,7 @@ export async function getCompanyAdminDashboardData(
   return {
     totalNetworkUnits: Math.round(totalNetworkUnits),
     totalStockValueNpr,
-    activeTransfersCount: activeTransfers.length,
+    activeTransfersCount: activeTransfers.length + inTransitDispatchCount,
     delayedTransfersCount: inTransitAging.filter(
       (r) => r.days > opSettings.transferAgingDays,
     ).length,

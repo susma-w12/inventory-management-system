@@ -6,6 +6,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/button";
 import type { Retailer, SecondaryInvoice } from "@/types";
 import type { InvoiceGodownSkuOption } from "@/lib/distributor/sales";
+import type { PrintIssuer } from "@/lib/print-issuer";
 import { A4TaxInvoice, A4InvoiceLineItem } from "./A4TaxInvoice";
 import { ScaledA4Preview } from "./ScaledA4Preview";
 
@@ -15,6 +16,7 @@ interface InvoiceDetailsSheetProps {
   onClose: () => void;
   retailers?: Retailer[];
   stockOptions?: InvoiceGodownSkuOption[];
+  issuer?: PrintIssuer;
 }
 
 export function InvoiceDetailsSheet({
@@ -23,6 +25,7 @@ export function InvoiceDetailsSheet({
   onClose,
   retailers = [],
   stockOptions = [],
+  issuer,
 }: InvoiceDetailsSheetProps) {
   if (!invoice) return null;
 
@@ -95,6 +98,7 @@ export function InvoiceDetailsSheet({
         {/* Scale-to-Fit Container with White A4 Tax Invoice Card */}
         <ScaledA4Preview baseWidth={750}>
           <A4TaxInvoice
+            issuer={issuer}
             invoiceNumber={invoice.Invoice_No}
             invoiceDate={invoice.Invoice_Date}
             retailerName={retailer?.Name || invoice.Retailer_Name}

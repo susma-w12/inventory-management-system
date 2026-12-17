@@ -208,7 +208,7 @@ export function DistributorWarehousesClient({
               Godowns &amp; Warehouses
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Manage storage godowns owned by {organizationName}.
+              Manage storage godowns owned by {organizationName}
             </p>
           </div>
         </div>

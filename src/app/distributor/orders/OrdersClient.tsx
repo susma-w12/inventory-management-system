@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/Sheet";
 import type { DistributorPrimaryOrderView } from "@/types";
+import type { PrintIssuer } from "@/lib/print-issuer";
+import { DateField } from "@/components/ui/date-field";
 import type {
   DistributorOrdersPageData,
   DistributorPrimaryOrderRecord,
@@ -261,6 +263,19 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
     return found ? found.label : "Select Active Godown";
   }, [warehouses, destinationWarehouseId]);
 
+  const poIssuer = useMemo<PrintIssuer>(
+    () => ({
+      name: initialData.distributorOrg.name,
+      panVat: initialData.distributorOrg.panVat,
+      address: initialData.distributorOrg.address,
+      city: initialData.distributorOrg.city,
+      phone: initialData.distributorOrg.phone,
+      email: initialData.distributorOrg.email,
+      territory: initialData.distributorOrg.territory,
+    }),
+    [initialData.distributorOrg],
+  );
+
   // Submit Purchase Order
   const handleSubmitPurchaseOrder = () => {
     setErrorMsg(null);
@@ -484,7 +499,7 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
           </div>
           <p className="text-xs text-slate-500 mt-1">
             Create and submit official replenishment purchase orders to{" "}
-            {initialData.sponsoringCompany.name}.
+            {initialData.sponsoringCompany.name}
           </p>
         </div>
 
@@ -565,10 +580,9 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
               <label className="text-[11px] font-semibold text-slate-600">
                 Issue Date
               </label>
-              <Input
-                type="date"
+              <DateField
                 value={issueDate}
-                onChange={(e) => setIssueDate(e.target.value)}
+                onChange={setIssueDate}
                 className="h-8 text-xs bg-white border-slate-200"
               />
             </div>
@@ -577,10 +591,9 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
               <label className="text-[11px] font-semibold text-slate-600">
                 Required Delivery Date <span className="text-red-500">*</span>
               </label>
-              <Input
-                type="date"
+              <DateField
                 value={requiredDeliveryDate}
-                onChange={(e) => setRequiredDeliveryDate(e.target.value)}
+                onChange={setRequiredDeliveryDate}
                 className="h-8 text-xs bg-white border-slate-200"
               />
             </div>
@@ -834,6 +847,7 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
                 onClick={() => setIsEnlargedPreviewOpen(true)}
               >
                 <A4PurchaseOrder
+                  issuer={poIssuer}
                   poNumber={nextPoNumber}
                   issueDate={issueDate}
                   requiredDeliveryDate={requiredDeliveryDate}
@@ -1151,6 +1165,7 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
               onClick={(e) => e.stopPropagation()}
             >
               <A4PurchaseOrder
+                  issuer={poIssuer}
                 poNumber={nextPoNumber}
                 issueDate={issueDate}
                 requiredDeliveryDate={requiredDeliveryDate}
@@ -1214,6 +1229,7 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
           <div className="no-print">
             <ScaledA4Preview baseWidth={750}>
               <A4PurchaseOrder
+                  issuer={poIssuer}
                 poNumber={drawerOrder.orderNumber}
                 issueDate={drawerOrder.orderDate}
                 requiredDeliveryDate={
@@ -1253,6 +1269,7 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
         <div className="hidden print:block">
           {printTargetOrder ? (
             <A4PurchaseOrder
+                  issuer={poIssuer}
               poNumber={printTargetOrder.orderNumber}
               issueDate={printTargetOrder.orderDate}
               requiredDeliveryDate={
@@ -1284,6 +1301,7 @@ export function OrdersClient({ initialData }: OrdersClientProps) {
             />
           ) : (
             <A4PurchaseOrder
+                  issuer={poIssuer}
               poNumber={nextPoNumber}
               issueDate={issueDate}
               requiredDeliveryDate={requiredDeliveryDate}

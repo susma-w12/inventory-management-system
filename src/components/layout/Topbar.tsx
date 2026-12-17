@@ -6,11 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuthUser } from "@/components/auth/AuthUserContext";
 import { getRoleLabel } from "@/lib/auth/roles";
 import {
-  Bell,
   ChevronDown,
-  AlertTriangle,
-  Truck,
-  CheckCircle2,
   SlidersHorizontal,
   Menu,
   LogOut,
@@ -20,12 +16,16 @@ import {
 } from "lucide-react";
 import { useSidebar } from "./SidebarContext";
 import { OrganizationLogoBadge } from "./OrganizationLogoBadge";
+import { NotificationBell } from "./NotificationBell";
 
 export function Topbar() {
   const pathname = usePathname() || "";
   const router = useRouter();
   const authUser = useAuthUser();
   const isDistributor = pathname.startsWith("/distributor");
+  const isPlatformAdmin =
+    pathname.startsWith("/platform-admin") ||
+    authUser?.role === "PLATFORM_ADMIN";
   const { toggleMobile } = useSidebar();
 
   const displayName = authUser
@@ -63,22 +63,14 @@ export function Topbar() {
     router.refresh();
   };
 
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
-  const notificationsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        notificationsRef.current &&
-        !notificationsRef.current.contains(target)
-      ) {
-        setShowNotifications(false);
-      }
       if (profileRef.current && !profileRef.current.contains(target)) {
         setShowProfileMenu(false);
       }
@@ -101,98 +93,24 @@ export function Topbar() {
           <Menu className="w-4 h-4" />
         </button>
 
-        <OrganizationLogoBadge
-          name={organizationName}
-          logoUrl={authUser?.organization?.logoUrl}
-        />
+        {!isPlatformAdmin && (
+          <>
+            <OrganizationLogoBadge
+              name={organizationName}
+              logoUrl={authUser?.organization?.logoUrl}
+            />
 
-        <span className="text-sm sm:text-base font-bold text-[#162B4C] tracking-tight truncate">
-          {organizationName}
-        </span>
+            <span className="text-sm sm:text-base font-bold text-[#162B4C] tracking-tight truncate">
+              {organizationName}
+            </span>
+          </>
+        )}
       </div>
 
       {/* RIGHT: Actions & User Account */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* Notification Bell with Red Alert Dot */}
-        <div className="relative" ref={notificationsRef}>
-          <button
-            type="button"
-            onClick={() => {
-              setShowNotifications(!showNotifications);
-              setShowProfileMenu(false);
-            }}
-            className="relative p-2 rounded-lg text-[#64748B] hover:text-[#162B4C] hover:bg-[#F0F1F9] transition-colors"
-            aria-label="System Notifications"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#F42902] rounded-full ring-2 ring-[#FCFBFD]" />
-          </button>
-
-          {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-[#FCFBFD] border border-[#E2E5EF] rounded-xl shadow-xl p-3 z-50 animate-in fade-in slide-in-from-top-2 text-xs">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#E2E5EF]">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-[#162B4C]">System Alerts</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-[#FEECE8] text-[#F42902]">
-                    3 New
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowNotifications(false)}
-                  className="text-[10px] text-[#22A2EA] font-semibold hover:underline"
-                >
-                  Mark all read
-                </button>
-              </div>
-
-              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                {/* Delayed In-Transit Consignment Alert */}
-                <div className="p-2.5 rounded-lg bg-[#FEECE8] border border-[#F42902]/20 flex gap-2.5">
-                  <Truck className="w-4 h-4 text-[#F42902] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-[#162B4C]">Aging In-Transit Alert</p>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
-                      Consignment <span className="font-mono font-medium">TRF-003</span> to Pokhara is &gt; 3 days in transit (4 days elapsed).
-                    </p>
-                  </div>
-                </div>
-
-                {/* Expiry Risk Alert */}
-                <div className="p-2.5 rounded-lg bg-[#FEECE8] border border-[#F42902]/20 flex gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-[#F42902] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-[#162B4C]">FEFO Expiry Risk</p>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
-                      Batch <span className="font-mono font-medium">BN-BRU-2511</span> at Kathmandu Depot expires within 26 days.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Receipt Acknowledged Alert */}
-                <div className="p-2.5 rounded-lg bg-[#EAF8E5] border border-[#45C70A]/20 flex gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#45C70A] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-[#162B4C]">Receipt Confirmed</p>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
-                      Kathmandu Suppliers acknowledged 20 Cases (TRF-002) clean receipt.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2 mt-2 border-t border-[#E2E5EF] text-center">
-                <Link
-                  href="/company-admin/transfers"
-                  onClick={() => setShowNotifications(false)}
-                  className="text-[11px] font-semibold text-[#22A2EA] hover:underline"
-                >
-                  View All Active Transfers &rarr;
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
+        {/* Live notifications */}
+        <NotificationBell />
 
         {/* Subtle Vertical Divider */}
         <div className="h-5 w-px bg-[#E2E5EF] mx-1" />
@@ -201,10 +119,7 @@ export function Topbar() {
         <div className="relative" ref={profileRef}>
           <button
             type="button"
-            onClick={() => {
-              setShowProfileMenu(!showProfileMenu);
-              setShowNotifications(false);
-            }}
+            onClick={() => setShowProfileMenu(!showProfileMenu)}
             className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-[#F0F1F9] transition-colors group"
             aria-label="User profile menu"
           >

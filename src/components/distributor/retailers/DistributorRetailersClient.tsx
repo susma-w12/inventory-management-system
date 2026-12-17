@@ -181,7 +181,10 @@ export function DistributorRetailersClient({
     setIsFormModalOpen(true);
   };
 
-  const handleSaveRetailer = (savedRetailer: Retailer) => {
+  const handleSaveRetailer = (
+    savedRetailer: Retailer,
+    salesmanId: string | null
+  ) => {
     const targetEditId = editingRetailer?.Retailer_ID ?? null;
     const payload = {
       name: savedRetailer.Name,
@@ -194,6 +197,7 @@ export function DistributorRetailersClient({
       status: (savedRetailer.Status === "inactive" ? "inactive" : "active") as
         | "active"
         | "inactive",
+      salesmanId,
     };
 
     startTransition(async () => {
@@ -672,6 +676,7 @@ export function DistributorRetailersClient({
         initialRetailer={editingRetailer}
         nextAutoCode={directory.nextAutoCode}
         availableRoutes={availableRoutesForModal}
+        salesmen={directory.salesmen}
       />
 
       {/* CSV Bulk Import Modal */}

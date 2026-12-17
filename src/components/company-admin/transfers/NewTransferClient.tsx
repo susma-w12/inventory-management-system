@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import type { NewTransferPageData } from "@/lib/company-admin/transfers";
 import {
   createDistributorDispatchAction,
@@ -512,10 +513,9 @@ export function NewTransferClient({ initialData }: NewTransferClientProps) {
                 <label className="text-[11px] font-semibold text-slate-600">
                   Dispatch Date <span className="text-red-500">*</span>
                 </label>
-                <Input
-                  type="date"
+                <DateField
                   value={dispatchDate}
-                  onChange={(e) => setDispatchDate(e.target.value)}
+                  onChange={setDispatchDate}
                   className="h-7 py-1 px-2 text-[11px] bg-white border-slate-300 rounded-md"
                 />
               </div>

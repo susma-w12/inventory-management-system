@@ -92,6 +92,44 @@ nextjs-portal,
   background: rgba(255, 255, 255, 0.25);
 }
 
+/* Auth Background: Floating Isometric Stock-Crate Animations */
+@keyframes crate-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes crate-float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, 8px, 0) rotate(1.5deg);
+  }
+}
+
+.animate-crate-float {
+  animation: crate-float 8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-crate-float-slow {
+  animation: crate-float-slow 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-crate-float,
+  .animate-crate-float-slow {
+    animation: none !important;
+  }
+}
+
 /* Print Styles for Legal A4 Tax Invoices */
 @media print {
   body {

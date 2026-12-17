@@ -3,8 +3,12 @@ import { getCompanyOperationalSettings } from "@/lib/company-admin/settings";
 import { prisma } from "@/lib/prisma";
 import { generateDocumentNumber } from "@/lib/inventory/distributor-receipts";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyOrganizationRoles } from "@/lib/notifications";
 import type { DistributorEcosystemContext } from "@/lib/distributor/context";
 import type { DistributorPrimaryOrderView } from "@/types";
+import { nepalTodayDate, parseIsoDateOnly } from "@/lib/utils";
+
+const VAT_RATE = 0.13;
 
 export interface DistributorOrderCatalogSku {
   variantId: string;
@@ -342,12 +346,18 @@ export async function createDistributorPurchaseOrder(
     };
   });
 
-  totalAmountNpr = Number(totalAmountNpr.toFixed(2));
+  // Line totals are VAT-exclusive. Store the grand total (13% VAT added),
+  // the same basis the printed PO and the secondary sales invoice use.
+  const taxableAmountNpr = Number(totalAmountNpr.toFixed(2));
+  const taxAmountNpr = Math.round(taxableAmountNpr * VAT_RATE);
+  totalAmountNpr = taxableAmountNpr + taxAmountNpr;
 
   const requestedDate = input.requestedDate
-    ? new Date(input.requestedDate)
-    : new Date();
-  const expectedDate = input.expectedDate ? new Date(input.expectedDate) : null;
+    ? (parseIsoDateOnly(input.requestedDate) ?? nepalTodayDate())
+    : nepalTodayDate();
+  const expectedDate = input.expectedDate
+    ? parseIsoDateOnly(input.expectedDate)
+    : null;
 
   const companySettings = await getCompanyOperationalSettings(
     ctx.sponsoringCompany.id
@@ -405,6 +415,18 @@ export async function createDistributorPurchaseOrder(
       lineCount: poLineData.length,
       totalAmountNpr,
     },
+  });
+
+  await notifyOrganizationRoles({
+    organizationId: ctx.sponsoringCompany.id,
+    roles: ["COMPANY_ADMIN"],
+    type: "ORDER_STATUS",
+    title: "New purchase order",
+    message: `${ctx.distributorOrg.name} sent purchase order ${created.poNumber} (NPR ${Number(
+      created.totalAmountNpr
+    ).toLocaleString("en-US")}).`,
+    entityType: "PurchaseOrder",
+    entityId: created.id,
   });
 
   return created;

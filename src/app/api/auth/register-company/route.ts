@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { notifyPlatformAdmins } from "@/lib/notifications";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   sendCompanyApplicationReceivedEmail,
@@ -351,6 +352,14 @@ export async function POST(request: Request) {
       await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
       throw dbErr;
     }
+
+    await notifyPlatformAdmins({
+      type: "APPLICATION_STATUS",
+      title: "New company application",
+      message: `${organizationName} applied for a company account. Review the documents to approve or reject.`,
+      entityType: "OrganizationApplication",
+      entityId: application.id,
+    });
 
     // Send transactional emails via Resend (non-blocking)
     await Promise.allSettled([

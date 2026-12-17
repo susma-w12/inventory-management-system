@@ -9,13 +9,11 @@ import {
   ClipboardList,
   User,
   Plus,
-  Bell,
   ChevronDown,
-  CheckCircle2,
-  Clock,
   LogOut,
 } from "lucide-react";
 import { OrganizationLogoBadge } from "@/components/layout/OrganizationLogoBadge";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import {
   NavigationFeedback,
   PagePendingSkeleton,
@@ -46,23 +44,15 @@ export function MobileAppShell({
 }) {
   const pathname = usePathname() || "";
   const router = useRouter();
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showMobileProfileMenu, setShowMobileProfileMenu] = useState(false);
 
-  const notificationsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const mobileProfileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        notificationsRef.current &&
-        !notificationsRef.current.contains(target)
-      ) {
-        setShowNotifications(false);
-      }
       if (profileRef.current && !profileRef.current.contains(target)) {
         setShowProfileMenu(false);
       }
@@ -166,48 +156,8 @@ export function MobileAppShell({
 
         {/* Right: Notification Bell & Profile Dropdown */}
         <div className="flex items-center gap-2.5 shrink-0">
-          {/* Notification Bell */}
-          <div className="relative" ref={notificationsRef}>
-            <button
-              type="button"
-              onClick={() => {
-                setShowNotifications(!showNotifications);
-                setShowProfileMenu(false);
-              }}
-              className="relative p-2 rounded-lg text-[#64748B] hover:text-[#162B4C] hover:bg-[#F0F1F9] transition-colors"
-              aria-label="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#F42902] rounded-full ring-2 ring-[#FCFBFD]" />
-            </button>
-
-            {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 bg-[#FCFBFD] border border-[#E2E5EF] rounded-xl shadow-xl p-3 z-50 text-xs">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#E2E5EF]">
-                  <span className="font-semibold text-[#162B4C]">Order Updates</span>
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEECE8] text-[#F42902]">
-                    2 New
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-start gap-2.5 p-2 rounded-lg bg-[#F0F1F9]/60">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-[#162B4C]">Order SO-2026-0412 Invoiced</p>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">Himalayan Mart • Dispatched from Teku</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2.5 p-2 rounded-lg bg-[#F0F1F9]/60">
-                    <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-[#162B4C]">Order SO-2026-0415 Pending</p>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">Awaiting distributor billing confirmation</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Live notifications */}
+          <NotificationBell />
 
           <div className="h-5 w-px bg-[#E2E5EF] mx-1" />
 
@@ -215,10 +165,7 @@ export function MobileAppShell({
           <div className="relative" ref={profileRef}>
             <button
               type="button"
-              onClick={() => {
-                setShowProfileMenu(!showProfileMenu);
-                setShowNotifications(false);
-              }}
+              onClick={() => setShowProfileMenu(!showProfileMenu)}
               className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-[#F0F1F9] transition-colors group"
               aria-label="User profile menu"
             >
@@ -300,7 +247,9 @@ export function MobileAppShell({
           </div>
         </div>
 
-        <div className="relative shrink-0" ref={mobileProfileRef}>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <NotificationBell variant="dark" />
+          <div className="relative shrink-0" ref={mobileProfileRef}>
           <button
             type="button"
             onClick={() => setShowMobileProfileMenu((v) => !v)}
@@ -336,6 +285,7 @@ export function MobileAppShell({
               </button>
             </div>
           )}
+          </div>
         </div>
       </header>
 

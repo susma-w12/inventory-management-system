@@ -186,7 +186,9 @@ export function SecondarySalesChart({
             Primary Replenishment (POs)
           </span>
         </div>
-        <span className="text-emerald-700 font-medium">+14.2% vs prior week</span>
+        <span className="text-slate-500 font-medium">
+          {totalSalesNPR > 0 ? "Last 7 days" : "No sales in the last 7 days"}
+        </span>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 import { getCompanyOperationalSettings } from "@/lib/company-admin/settings";
 import { prisma } from "@/lib/prisma";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyOrganizationRoles } from "@/lib/notifications";
 import {
   generateDocumentNumber,
   ensureInTransitWarehouse,
@@ -1383,6 +1384,16 @@ export async function createDistributorDispatch(
       purchaseOrderId: dispatch.purchaseOrderId,
       lineCount: dispatch.lines.length,
     },
+  });
+
+  await notifyOrganizationRoles({
+    organizationId: dispatch.receiverOrganizationId,
+    roles: ["DISTRIBUTOR_ADMIN"],
+    type: "DISPATCH_ALERT",
+    title: "Dispatch on the way",
+    message: `Challan ${dispatch.challanNumber} is on the way to your godown. Confirm the receipt when the stock arrives.`,
+    entityType: "Dispatch",
+    entityId: dispatch.id,
   });
 
   return dispatch;

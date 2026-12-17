@@ -3,8 +3,10 @@ import type { RetailerOrderStatus } from "@/generated/prisma/enums";
 import type { AuthUserProfile } from "@/lib/auth/session";
 import { ensureDistributorCatalogMapping } from "@/lib/inventory/distributor-receipts";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyOrganizationRoles } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getSalesmanPortalProfile } from "@/lib/salesman/profile";
+import { nepalTodayDate } from "@/lib/utils";
 
 export type SalesmanOrderStatus =
   | "New"
@@ -729,7 +731,7 @@ export async function createSalesmanRetailerOrder(params: {
         retailerId: retailer.id,
         salesmanId: actorUserId,
         beatId: retailer.beatId,
-        orderDate: new Date(),
+        orderDate: nepalTodayDate(),
         status: "NEW",
         totalCases,
         estimatedAmountNpr: Number(estimatedAmountNpr.toFixed(2)),
@@ -758,6 +760,18 @@ export async function createSalesmanRetailerOrder(params: {
       totalCases: Number(createdOrder.totalCases),
       estimatedAmountNpr: Number(createdOrder.estimatedAmountNpr),
     },
+  });
+
+  await notifyOrganizationRoles({
+    organizationId,
+    roles: ["DISTRIBUTOR_ADMIN"],
+    type: "ORDER_STATUS",
+    title: "New retailer order",
+    message: `${retailer.name} booked order ${createdOrder.orderNumber} with ${Number(
+      createdOrder.totalCases
+    )} cases.`,
+    entityType: "RetailerOrder",
+    entityId: createdOrder.id,
   });
 
   return mapRetailerOrderToDto(createdOrder, new Date());

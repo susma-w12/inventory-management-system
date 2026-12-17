@@ -1,7 +1,10 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { PrintIssuer } from "@/lib/print-issuer";
 import { debitInventoryBalance } from "@/lib/inventory/distributor-receipts";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyUserIds } from "@/lib/notifications";
+import { nepalTodayDate, parseIsoDateOnly } from "@/lib/utils";
 import type {
   Retailer as UiRetailer,
   SecondaryInvoice,
@@ -49,6 +52,7 @@ export interface PrefilledOrderSummary {
 }
 
 export interface DistributorSalesLedgerData {
+  distributor: PrintIssuer;
   invoices: SecondaryInvoice[];
   activeRetailers: UiRetailer[];
   activeRetailerIds: string[];
@@ -58,6 +62,7 @@ export interface DistributorSalesLedgerData {
 }
 
 export interface CreateInvoiceFormData {
+  distributor: PrintIssuer;
   activeRetailers: UiRetailer[];
   stockOptions: InvoiceGodownSkuOption[];
   nextInvoiceNo: string;
@@ -286,11 +291,41 @@ function mapRetailerRows(
   }));
 }
 
+async function getDistributorIssuer(
+  organizationId: string,
+  godownName?: string | null,
+): Promise<PrintIssuer> {
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: {
+      name: true,
+      panVat: true,
+      address: true,
+      city: true,
+      phone: true,
+      email: true,
+      territory: true,
+    },
+  });
+
+  return {
+    name: org?.name ?? "Distributor Organization",
+    panVat: org?.panVat ?? null,
+    address: org?.address ?? null,
+    city: org?.city ?? null,
+    phone: org?.phone ?? null,
+    email: org?.email ?? null,
+    territory: org?.territory ?? null,
+    godownName: godownName ?? null,
+  };
+}
+
 export async function listDistributorSalesData(
   organizationId: string,
   options: { invoiceTake?: number } = {},
 ): Promise<DistributorSalesLedgerData> {
-  const [invoiceRows, retailerRows, stockData] = await Promise.all([
+  const [distributor, invoiceRows, retailerRows, stockData] = await Promise.all([
+    getDistributorIssuer(organizationId),
     prisma.invoice.findMany({
       where: {
         organizationId,
@@ -400,6 +435,7 @@ export async function listDistributorSalesData(
   );
 
   return {
+    distributor: { ...distributor, godownName: stockData.warehouseName },
     invoices,
     activeRetailers,
     activeRetailerIds: activeRetailers.map((r) => r.Retailer_ID),
@@ -413,7 +449,9 @@ export async function getCreateInvoiceFormData(
   organizationId: string,
   orderIdParam?: string | null,
 ): Promise<CreateInvoiceFormData> {
-  const [retailerRows, stockData, existingInvoices] = await Promise.all([
+  const [distributor, retailerRows, stockData, existingInvoices] =
+    await Promise.all([
+      getDistributorIssuer(organizationId),
     prisma.retailer.findMany({
       where: {
         organizationId,
@@ -546,6 +584,7 @@ export async function getCreateInvoiceFormData(
   const year = new Date().getFullYear();
 
   return {
+    distributor: { ...distributor, godownName: stockData.warehouseName },
     activeRetailers: mapRetailerRows(retailerRows),
     stockOptions: stockData.stockOptions,
     nextInvoiceNo: `INV-${year}-${String(nextSeq).padStart(5, "0")}`,
@@ -569,9 +608,9 @@ export async function createDistributorInvoice(params: {
   }
 
   const parsedDate = input.invoiceDate
-    ? new Date(`${input.invoiceDate}T00:00:00.000Z`)
-    : new Date();
-  if (isNaN(parsedDate.getTime())) {
+    ? parseIsoDateOnly(input.invoiceDate)
+    : nepalTodayDate();
+  if (!parsedDate) {
     throw new Error("Invalid invoice date.");
   }
 
@@ -1003,6 +1042,24 @@ export async function createDistributorInvoice(params: {
       totalAmountNpr: Number(created.totalAmountNpr),
     },
   });
+
+  if (created.retailerOrderId) {
+    const bookedOrder = await prisma.retailerOrder.findUnique({
+      where: { id: created.retailerOrderId },
+      select: { salesmanId: true },
+    });
+
+    if (bookedOrder?.salesmanId) {
+      await notifyUserIds([bookedOrder.salesmanId], {
+        organizationId,
+        type: "ORDER_STATUS",
+        title: "Order invoiced",
+        message: `Invoice ${created.invoiceNumber} is confirmed for ${created.retailer.name}.`,
+        entityType: "RetailerOrder",
+        entityId: created.retailerOrderId,
+      });
+    }
+  }
 
   const mappedLines: SecondaryInvoiceLine[] = created.lines.map((line) => ({
     Variant_ID: line.variantId,

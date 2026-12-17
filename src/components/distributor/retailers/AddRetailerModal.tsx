@@ -20,14 +20,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Retailer } from "@/types";
+import type { DistributorRetailerSalesmanOption } from "@/lib/distributor/retailers";
+
+type EditableRetailer = Retailer & { Assigned_Salesman_ID?: string | null };
 
 interface AddRetailerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSaveRetailer: (retailer: Retailer) => void;
-  initialRetailer?: Retailer | null;
+  onSaveRetailer: (retailer: Retailer, salesmanId: string | null) => void;
+  initialRetailer?: EditableRetailer | null;
   nextAutoCode?: string;
   availableRoutes?: string[];
+  salesmen?: DistributorRetailerSalesmanOption[];
 }
 
 export function AddRetailerModal({
@@ -37,6 +41,7 @@ export function AddRetailerModal({
   initialRetailer,
   nextAutoCode = "RET-006",
   availableRoutes = [],
+  salesmen = [],
 }: AddRetailerModalProps) {
   const [name, setName] = useState("");
   const [proprietor, setProprietor] = useState("");
@@ -46,6 +51,7 @@ export function AddRetailerModal({
   const [landmark, setLandmark] = useState("");
   const [panVat, setPanVat] = useState("");
   const [status, setStatus] = useState<"active" | "inactive">("active");
+  const [salesmanId, setSalesmanId] = useState("");
   const [error, setError] = useState("");
 
   // Searchable Route Combobox state
@@ -62,6 +68,23 @@ export function AddRetailerModal({
       ])
     ).sort();
   }, [availableRoutes, initialRetailer]);
+
+  // Only salesmen who work on the selected route can be picked.
+  const routeSalesmen = useMemo(() => {
+    const route = beat.trim().toLowerCase();
+    if (!route) return [];
+    return salesmen.filter((s) =>
+      s.beatNames.some((name) => name.trim().toLowerCase() === route)
+    );
+  }, [salesmen, beat]);
+
+  // Drop a salesman when the route changes to a route he does not cover.
+  useEffect(() => {
+    if (!salesmanId) return;
+    if (!routeSalesmen.some((s) => s.id === salesmanId)) {
+      setSalesmanId("");
+    }
+  }, [routeSalesmen, salesmanId]);
 
   const filteredRouteOptions = useMemo(() => {
     if (!routeQuery.trim()) return routeOptions;
@@ -87,6 +110,7 @@ export function AddRetailerModal({
         initialRetailer.PAN_VAT === "N/A" ? "" : initialRetailer.PAN_VAT || ""
       );
       setStatus(initialRetailer.Status === "inactive" ? "inactive" : "active");
+      setSalesmanId(initialRetailer.Assigned_Salesman_ID || "");
       setError("");
     } else {
       setName("");
@@ -97,6 +121,7 @@ export function AddRetailerModal({
       setLandmark("");
       setPanVat("");
       setStatus("active");
+      setSalesmanId("");
       setError("");
     }
   }, [isOpen, initialRetailer]);
@@ -176,7 +201,7 @@ export function AddRetailerModal({
       Status: status,
     };
 
-    onSaveRetailer(retailerPayload);
+    onSaveRetailer(retailerPayload, salesmanId || null);
     onClose();
   };
 
@@ -277,6 +302,14 @@ export function AddRetailerModal({
                   <ChevronsUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-2" />
                 </button>
 
+                {routeOptions.length === 0 && !routeDropdownOpen && (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1.5 leading-snug">
+                    No routes exist yet. Open the list, type a new route name,
+                    then click <span className="font-semibold">Use route</span>. You
+                    can also add routes in Manage Routes.
+                  </p>
+                )}
+
                 {routeDropdownOpen && (
                   <div className="absolute left-0 bottom-full mb-1.5 z-50 w-full rounded-lg border border-slate-200 bg-white shadow-xl overflow-hidden animate-in fade-in duration-100">
                     <div className="p-2 border-b border-slate-100 bg-slate-50/75">
@@ -339,6 +372,41 @@ export function AddRetailerModal({
                       )}
                     </div>
                   </div>
+                )}
+              </div>
+
+              {/* 5. Salesman for this route (manual choice) */}
+              <div className="space-y-1">
+                <label
+                  htmlFor="retailer-salesman"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Salesman
+                </label>
+                <select
+                  id="retailer-salesman"
+                  value={salesmanId}
+                  onChange={(e) => setSalesmanId(e.target.value)}
+                  disabled={routeSalesmen.length === 0}
+                  className="w-full h-9 px-3 text-xs border border-slate-200 rounded-lg text-slate-900 bg-white focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                >
+                  <option value="">No salesman</option>
+                  {routeSalesmen.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.fullName}
+                    </option>
+                  ))}
+                </select>
+                {routeSalesmen.length === 0 ? (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1.5 leading-snug">
+                    No salesman works on this route. Pick a route with a
+                    salesman, or assign one in Salesmen &gt; Assign Route.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-400 leading-snug">
+                    Only salesmen on this route are listed. The outlet stays
+                    unassigned if you keep No salesman.
+                  </p>
                 )}
               </div>
             </div>

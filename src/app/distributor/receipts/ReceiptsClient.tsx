@@ -207,7 +207,7 @@ export function ReceiptsClient({ initialData }: ReceiptsClientProps) {
             </h1>
             <p className="text-xs text-slate-500 mt-1">
               Receive and verify incoming consignments dispatched from{" "}
-              {initialData.sponsoringCompany.name}.
+              {initialData.sponsoringCompany.name}
             </p>
           </div>
         </div>

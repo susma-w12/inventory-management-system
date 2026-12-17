@@ -319,13 +319,13 @@ export async function sendSalesmanInvitationEmail(params: {
   });
 
   const html = wrapEmailLayout(
-    "You're Invited to Join NEXORA Salesman Portal",
+    "You're Invited to Join INSTOCK Salesman Portal",
     `
       <p style="font-size: 13px; color: #334155; line-height: 1.6; margin: 0 0 14px 0;">
         Hello ${safeName},
       </p>
       <p style="font-size: 13px; color: #334155; line-height: 1.6; margin: 0 0 16px 0;">
-        <strong>${safeDistributor}</strong> has invited you to activate your field salesman account on the NEXORA Inventory &amp; Distribution Platform.
+        <strong>${safeDistributor}</strong> has invited you to activate your field salesman account on the INSTOCK Inventory &amp; Distribution Platform.
       </p>
       <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 18px;">
         <tr>
@@ -359,7 +359,7 @@ export async function sendSalesmanInvitationEmail(params: {
 
   return sendEmail({
     to: params.to,
-    subject: `Invitation to join ${params.distributorName} on NEXORA`,
+    subject: `Invitation to join ${params.distributorName} on INSTOCK`,
     html,
   });
 }

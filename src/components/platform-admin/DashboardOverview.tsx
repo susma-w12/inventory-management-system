@@ -59,7 +59,7 @@ export function DashboardOverview({
             Platform Overview
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            NEXORA Company → Distributor network governance, onboarding, and activity.
+            INSTOCK Company → Distributor network governance, onboarding, and activity.
           </p>
         </div>
         <Link

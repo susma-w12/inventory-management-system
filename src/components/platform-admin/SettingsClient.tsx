@@ -167,7 +167,7 @@ export function SettingsClient({
           <dl className="space-y-2.5 text-xs">
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">Platform</dt>
-              <dd className="font-semibold text-slate-900">NEXORA</dd>
+              <dd className="font-semibold text-slate-900">INSTOCK</dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">Tenant Model</dt>

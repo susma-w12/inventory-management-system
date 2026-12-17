@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { X, Boxes, AlertCircle, Hash, Building2 } from "lucide-react";
 import type { OpeningStockInput } from "@/types";
+import { DateField } from "@/components/ui/date-field";
 import type {
   OpeningStockSkuOption,
   WritableWarehouseOption,
@@ -257,11 +258,10 @@ export function AddOpeningStockModal({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Mfg Date
                 </label>
-                <input
-                  type="date"
+                <DateField
                   value={mfgDate}
-                  onChange={(e) => setMfgDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                  onChange={setMfgDate}
+                  className="px-3 py-2 border-slate-200 focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
                 />
               </div>
 
@@ -270,11 +270,10 @@ export function AddOpeningStockModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Expiry Date *
                   </label>
-                  <input
-                    type="date"
+                  <DateField
                     value={expiryDate}
-                    onChange={(e) => setExpiryDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
+                    onChange={setExpiryDate}
+                    className="px-3 py-2 border-slate-200 focus:ring-2 focus:ring-[#162B4C]/20 focus:border-[#162B4C]"
                     required
                   />
                 </div>

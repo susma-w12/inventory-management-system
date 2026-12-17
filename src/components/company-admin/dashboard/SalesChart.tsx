@@ -94,7 +94,7 @@ export function SalesChart({ data = DEFAULT_SALES_DATA }: SalesChartProps) {
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm text-xs space-y-1.5 min-w-[190px]">
         <p className="font-semibold text-slate-900 border-b border-slate-100 pb-1">
-          {label} 2026
+          {chartData.find((d) => d.month === label)?.period ?? label}
         </p>
         <div className="space-y-1 text-slate-600">
           <div className="flex items-center justify-between gap-3">

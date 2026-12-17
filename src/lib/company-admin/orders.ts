@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyOrganizationRoles } from "@/lib/notifications";
 import type {
   Distributor,
   DistributorOrderStatus,
@@ -521,6 +522,16 @@ export async function approveCompanyPurchaseOrder(
     },
   });
 
+  await notifyOrganizationRoles({
+    organizationId: updated.buyerOrganizationId,
+    roles: ["DISTRIBUTOR_ADMIN"],
+    type: "ORDER_STATUS",
+    title: "Purchase order approved",
+    message: `Order ${updated.poNumber} was approved. You can now receive a dispatch against it.`,
+    entityType: "PurchaseOrder",
+    entityId: updated.id,
+  });
+
   return updated;
 }
 
@@ -578,6 +589,16 @@ export async function rejectCompanyPurchaseOrder(
       poNumber: updated.poNumber,
       reason: trimmedReason,
     },
+  });
+
+  await notifyOrganizationRoles({
+    organizationId: updated.buyerOrganizationId,
+    roles: ["DISTRIBUTOR_ADMIN"],
+    type: "ORDER_STATUS",
+    title: "Purchase order rejected",
+    message: `Order ${updated.poNumber} was rejected. Reason: ${trimmedReason}`,
+    entityType: "PurchaseOrder",
+    entityId: updated.id,
   });
 
   return updated;

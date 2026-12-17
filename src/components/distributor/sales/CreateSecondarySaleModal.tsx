@@ -21,6 +21,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { cn } from "@/lib/utils";
 import type { InvoiceGodownSkuOption } from "@/lib/distributor/sales";
 import { createDistributorInvoiceAction } from "@/app/distributor/sales/actions";
@@ -351,11 +352,10 @@ export function CreateSecondarySaleModal({
                 <label className="block text-xs font-semibold text-slate-700">
                   Invoice Date
                 </label>
-                <input
-                  type="date"
+                <DateField
                   value={invoiceDate}
-                  onChange={(e) => setInvoiceDate(e.target.value)}
-                  className="w-full h-9 px-2.5 text-xs border border-slate-200 rounded-lg text-slate-900 bg-white focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  onChange={setInvoiceDate}
+                  className="h-9 px-2.5"
                 />
               </div>
             </div>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { getDistributorInvitationPreview } from "@/lib/auth/distributor-onboarding";
 import { AcceptDistributorInviteForm } from "@/components/auth/AcceptDistributorInviteForm";
+import { AuthBackground } from "@/components/auth/AuthBackground";
 
 interface InviteDistributorPageProps {
   searchParams: Promise<{ token?: string }>;
@@ -16,8 +17,8 @@ export default async function InviteDistributorPage({
   const previewResult = await getDistributorInvitationPreview(token);
 
   return (
-    <div className="min-h-screen bg-[#EEF2F7] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-7 space-y-5">
+    <AuthBackground className="flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/80 shadow-md p-6 sm:p-7 space-y-5">
         <div className="text-center space-y-1">
           <h1 className="font-[family-name:var(--font-brand)] text-2xl tracking-wide text-[#EA580C]">
             INSTOCK
@@ -70,6 +71,6 @@ export default async function InviteDistributorPage({
           </div>
         )}
       </div>
-    </div>
+    </AuthBackground>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AuthBackground } from "@/components/auth/AuthBackground";
 
 function getErrorBanner(errorCode: string | null) {
   switch (errorCode) {
@@ -105,7 +106,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F0F1F9] text-[#162B4C] flex items-center justify-center p-4">
+    <AuthBackground className="text-[#162B4C] flex items-center justify-center p-4">
       {redirecting && (
         <div
           role="status"
@@ -124,7 +125,7 @@ function LoginForm() {
         </div>
       )}
 
-      <div className="w-full max-w-[400px] bg-[#FCFBFD] border border-[#E2E5EF] rounded-xl shadow-sm p-6 sm:p-8">
+      <div className="w-full max-w-[400px] bg-[#FCFBFD]/95 backdrop-blur-sm border border-[#E2E5EF] rounded-xl shadow-md p-6 sm:p-8">
         <div className="mb-6 text-center">
           <h1 className="font-[family-name:var(--font-brand)] text-3xl tracking-wide text-[#EA580C]">
             INSTOCK
@@ -243,7 +244,7 @@ function LoginForm() {
           </p>
         </div>
       </div>
-    </div>
+    </AuthBackground>
   );
 }
 
@@ -251,9 +252,9 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F0F1F9] flex items-center justify-center p-4">
+        <AuthBackground className="flex items-center justify-center p-4">
           <Loader2 className="w-6 h-6 animate-spin text-[#162B4C]" />
-        </div>
+        </AuthBackground>
       }
     >
       <LoginForm />

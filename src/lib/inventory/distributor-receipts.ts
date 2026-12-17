@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { recordPlatformAuditLog } from "@/lib/platform-admin/audit";
+import { notifyOrganizationRoles } from "@/lib/notifications";
 
 export interface DistributorReceiptActorContext {
   userId: string;
@@ -730,7 +731,12 @@ export async function confirmDistributorDispatchReceipt(
         }
       }
 
-      return { goodsReceipt, challanNumber: dispatch.challanNumber };
+      return {
+        goodsReceipt,
+        challanNumber: dispatch.challanNumber,
+        senderOrganizationId: dispatch.senderOrganizationId,
+        receiverName: dispatch.receiverOrganizationId,
+      };
     },
     { timeout: 20000, maxWait: 10000 }
   );
@@ -747,6 +753,25 @@ export async function confirmDistributorDispatchReceipt(
       challanNumber: result.challanNumber,
       status: result.goodsReceipt.status,
     },
+  });
+
+  const hasDiscrepancy =
+    result.goodsReceipt.status === "COMPLETED_WITH_DISCREPANCY";
+
+  await notifyOrganizationRoles({
+    organizationId: result.senderOrganizationId,
+    roles: ["COMPANY_ADMIN"],
+    type: hasDiscrepancy
+      ? "GOODS_RECEIPT_DISCREPANCY"
+      : "ORDER_STATUS",
+    title: hasDiscrepancy
+      ? "Goods receipt has a discrepancy"
+      : "Goods receipt confirmed",
+    message: `The distributor confirmed receipt for challan ${result.challanNumber} (GRN ${result.goodsReceipt.grnNumber}).${
+      hasDiscrepancy ? " Some quantity is short, damaged, or wrong." : ""
+    }`,
+    entityType: "GoodsReceipt",
+    entityId: result.goodsReceipt.id,
   });
 
   return result.goodsReceipt;

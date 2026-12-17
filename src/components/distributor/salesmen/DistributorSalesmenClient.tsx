@@ -24,6 +24,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import {
   Dialog,
   DialogContent,
@@ -924,11 +925,10 @@ export function DistributorSalesmenClient({
               >
                 Date Joined
               </label>
-              <Input
+              <DateField
                 id="salesman-date-joined"
-                type="date"
                 value={formDateJoined}
-                onChange={(e) => setFormDateJoined(e.target.value)}
+                onChange={setFormDateJoined}
                 className="text-xs h-9 bg-white border-slate-200"
               />
             </div>

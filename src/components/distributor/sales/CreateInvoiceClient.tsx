@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Badge } from "@/components/ui/badge";
 import {
   A4TaxInvoice,
@@ -521,10 +522,9 @@ export function CreateInvoiceClient({ initialData }: CreateInvoiceClientProps) {
                 <label className="text-[11px] font-semibold text-slate-600">
                   Invoice Date <span className="text-red-500">*</span>
                 </label>
-                <Input
-                  type="date"
+                <DateField
                   value={invoiceDate}
-                  onChange={(e) => setInvoiceDate(e.target.value)}
+                  onChange={setInvoiceDate}
                   className="h-8 text-xs bg-white border-slate-200"
                 />
               </div>
@@ -961,6 +961,7 @@ export function CreateInvoiceClient({ initialData }: CreateInvoiceClientProps) {
                 onClick={() => setIsEnlargedPreviewOpen(true)}
               >
                 <A4TaxInvoice
+                  issuer={initialData.distributor}
                   invoiceNumber={nextInvoiceNo}
                   invoiceDate={invoiceDate}
                   retailerName={storeName || "Select Retailer Outlet"}
@@ -1035,6 +1036,7 @@ export function CreateInvoiceClient({ initialData }: CreateInvoiceClientProps) {
               onClick={(e) => e.stopPropagation()}
             >
               <A4TaxInvoice
+                  issuer={initialData.distributor}
                 invoiceNumber={nextInvoiceNo}
                 invoiceDate={invoiceDate}
                 retailerName={storeName || "Select Retailer Outlet"}
@@ -1055,6 +1057,7 @@ export function CreateInvoiceClient({ initialData }: CreateInvoiceClientProps) {
       {!showPreview && !isEnlargedPreviewOpen && (
         <div className="hidden print:block">
           <A4TaxInvoice
+                  issuer={initialData.distributor}
             invoiceNumber={nextInvoiceNo}
             invoiceDate={invoiceDate}
             retailerName={storeName || "Select Retailer Outlet"}
